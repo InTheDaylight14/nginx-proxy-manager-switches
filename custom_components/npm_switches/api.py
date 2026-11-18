@@ -37,6 +37,7 @@ class NpmSwitchesApiClient:
         self.stream_hosts_data = None
         self.dead_hosts_data = None
         self.certificates_data = None
+        self.access_lists_data = None
         self.num_proxy_enabled = 0
         self.num_proxy_disabled = 0
         self.num_redir_enabled = 0
@@ -274,6 +275,78 @@ class NpmSwitchesApiClient:
                 response["error"]["message"],
             )
 
+    async def get_access_lists(self) -> dict:
+        """Get a list of access-lists."""
+        if self._token is None:
+            await self.async_get_new_token()
+        url = self._npm_url + "/api/nginx/access-lists"
+        access_lists_list = await self.api_wrapper("get", url, headers=self._headers)
+
+        self.access_lists_data = {}
+        if isinstance(access_lists_list, list):
+            for al in access_lists_list:
+                self.access_lists_data[str(al["id"])] = al
+        elif isinstance(access_lists_list, dict) and "error" in access_lists_list:
+            _LOGGER.error(
+                "Error fetching access lists. Error message: '%s'",
+                access_lists_list["error"].get("message"),
+            )
+
+        return self.access_lists_data
+
+    def get_access_list(self, access_list_id: int | str) -> dict | None:
+        """Get an access list by id."""
+        if self.access_lists_data is None:
+            return None
+        return self.access_lists_data.get(str(access_list_id))
+
+    async def set_proxy_host_access_list(self, host_id: str, access_list_id: int) -> dict | None:
+        """Set access list for a proxy host."""
+        host = self.proxy_hosts_data.get(str(host_id)) if self.proxy_hosts_data else None
+        if not host:
+            host = await self.get_host(str(host_id), "proxy-hosts")
+        if not host:
+            _LOGGER.error("Proxy host %s not found", host_id)
+            return None
+
+        allowed_fields = [
+            "domain_names",
+            "forward_scheme",
+            "forward_host",
+            "forward_port",
+            "certificate_id",
+            "ssl_forced",
+            "hsts_enabled",
+            "hsts_subdomains",
+            "trust_forwarded_proto",
+            "http2_support",
+            "block_exploits",
+            "caching_enabled",
+            "allow_websocket_upgrade",
+            "access_list_id",
+            "advanced_config",
+            "enabled",
+            "meta",
+            "locations",
+        ]
+        payload = {k: host[k] for k in allowed_fields if k in host}
+        payload["access_list_id"] = int(access_list_id)
+
+        url = f"{self._npm_url}/api/nginx/proxy-hosts/{host_id}"
+        response = await self.api_wrapper("put", url, data=payload, headers=self._headers)
+
+        if response and isinstance(response, dict) and "id" in response:
+            if self.proxy_hosts_data is not None:
+                self.proxy_hosts_data[str(host_id)] = response
+            return response
+        elif isinstance(response, dict) and "error" in response:
+            _LOGGER.error(
+                "Error setting access list for proxy host %s. Error message: '%s'",
+                host_id,
+                response["error"].get("message"),
+            )
+        return None
+
     @property
     def get_num_proxy_enabled(self) -> int:
         """Return the num enabled proxy hosts."""
@@ -303,7 +376,11 @@ class NpmSwitchesApiClient:
                     return await response.json()
 
                 elif method == "put":
-                    await self._session.put(url, headers=headers, json=data)
+                    response = await self._session.put(url, headers=headers, json=data)
+                    try:
+                        return await response.json()
+                    except Exception:
+                        return response.status == 200
 
                 elif method == "patch":
                     await self._session.patch(url, headers=headers, json=data)

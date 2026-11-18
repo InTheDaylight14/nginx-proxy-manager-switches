@@ -29,7 +29,14 @@ from .const import (
     CONF_INCLUDE_STREAMS,
     CONF_INCLUDE_DEAD,
     CONF_INCLUDE_SENSORS,
-    CONF_INCLUDE_CERTS
+    CONF_INCLUDE_CERTS,
+    CONF_INCLUDE_ACCESS_LISTS,
+    DEFAULT_INDLUDE_PROXY,
+    DEFAULT_INCLUDE_REDIR,
+    DEFAULT_INCLUDE_STREAMS,
+    DEFAULT_INCLUDE_DEAD,
+    DEFAULT_INCLUDE_CERTS,
+    DEFAULT_INCLUDE_ACCESS_LISTS,
 )
 
 SCAN_INTERVAL = timedelta(seconds=60)
@@ -86,33 +93,63 @@ class NpmSwitchesUpdateCoordinator(DataUpdateCoordinator):
 
     async def _async_update_data(self):
         """Update data via library."""
+        include_proxy = self.entry.options.get(
+            CONF_INDLUDE_PROXY,
+            self.entry.data.get(CONF_INDLUDE_PROXY, DEFAULT_INDLUDE_PROXY),
+        )
+        include_redir = self.entry.options.get(
+            CONF_INCLUDE_REDIR,
+            self.entry.data.get(CONF_INCLUDE_REDIR, DEFAULT_INCLUDE_REDIR),
+        )
+        include_streams = self.entry.options.get(
+            CONF_INCLUDE_STREAMS,
+            self.entry.data.get(CONF_INCLUDE_STREAMS, DEFAULT_INCLUDE_STREAMS),
+        )
+        include_dead = self.entry.options.get(
+            CONF_INCLUDE_DEAD,
+            self.entry.data.get(CONF_INCLUDE_DEAD, DEFAULT_INCLUDE_DEAD),
+        )
+        include_certs = self.entry.options.get(
+            CONF_INCLUDE_CERTS,
+            self.entry.data.get(CONF_INCLUDE_CERTS, DEFAULT_INCLUDE_CERTS),
+        )
+        include_access_lists = self.entry.options.get(
+            CONF_INCLUDE_ACCESS_LISTS,
+            self.entry.data.get(CONF_INCLUDE_ACCESS_LISTS, DEFAULT_INCLUDE_ACCESS_LISTS),
+        )
 
-        if self.entry.data.get(CONF_INDLUDE_PROXY):
+        if include_proxy or include_access_lists:
             try:
                 await self.api.get_proxy_hosts()
             except Exception as exception:
                 raise UpdateFailed() from exception
 
-        if self.entry.data.get(CONF_INCLUDE_REDIR):
+        if include_redir:
             try:
                 await self.api.get_redirection_hosts()
             except Exception as exception:
                 raise UpdateFailed() from exception
 
-        if self.entry.data.get(CONF_INCLUDE_STREAMS):
+        if include_streams:
             try:
                 await self.api.get_stream_hosts()
             except Exception as exception:
                 raise UpdateFailed() from exception
 
-        if self.entry.data.get(CONF_INCLUDE_DEAD):
+        if include_dead:
             try:
                 await self.api.get_dead_hosts()
             except Exception as exception:
                 raise UpdateFailed() from exception
 
-        if self.entry.data.get(CONF_INCLUDE_CERTS):
+        if include_certs:
             await self.api.get_certificates()
+
+        if include_access_lists:
+            try:
+                await self.api.get_access_lists()
+            except Exception as exception:
+                raise UpdateFailed() from exception
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

@@ -5,7 +5,21 @@ from homeassistant.components.sensor import SensorEntity, SensorDeviceClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.util import slugify, dt
 
-from .const import DOMAIN
+from .const import (
+    DOMAIN,
+    CONF_INDLUDE_PROXY,
+    CONF_INCLUDE_REDIR,
+    CONF_INCLUDE_STREAMS,
+    CONF_INCLUDE_DEAD,
+    CONF_INCLUDE_SENSORS,
+    CONF_INCLUDE_CERTS,
+    DEFAULT_INDLUDE_PROXY,
+    DEFAULT_INCLUDE_REDIR,
+    DEFAULT_INCLUDE_STREAMS,
+    DEFAULT_INCLUDE_DEAD,
+    DEFAULT_INCLUDE_SENSORS,
+    DEFAULT_INCLUDE_CERTS,
+)
 from .entity import NpmSwitchesEntity
 from . import NpmSwitchesUpdateCoordinator
 
@@ -16,24 +30,49 @@ async def async_setup_entry(hass, entry, async_add_entities):
     api = hass.data[DOMAIN][entry.entry_id].api
     certificates = await api.get_certificates()
     entities = []
-    if entry.data["include_enable_disable_count_sensors"]:
-        if entry.data["include_proxy_hosts"]:
+
+    include_sensors = entry.options.get(
+        CONF_INCLUDE_SENSORS,
+        entry.data.get(CONF_INCLUDE_SENSORS, DEFAULT_INCLUDE_SENSORS),
+    )
+    include_proxy = entry.options.get(
+        CONF_INDLUDE_PROXY,
+        entry.data.get(CONF_INDLUDE_PROXY, DEFAULT_INDLUDE_PROXY),
+    )
+    include_redir = entry.options.get(
+        CONF_INCLUDE_REDIR,
+        entry.data.get(CONF_INCLUDE_REDIR, DEFAULT_INCLUDE_REDIR),
+    )
+    include_streams = entry.options.get(
+        CONF_INCLUDE_STREAMS,
+        entry.data.get(CONF_INCLUDE_STREAMS, DEFAULT_INCLUDE_STREAMS),
+    )
+    include_dead = entry.options.get(
+        CONF_INCLUDE_DEAD,
+        entry.data.get(CONF_INCLUDE_DEAD, DEFAULT_INCLUDE_DEAD),
+    )
+    include_certs = entry.options.get(
+        CONF_INCLUDE_CERTS,
+        entry.data.get(CONF_INCLUDE_CERTS, DEFAULT_INCLUDE_CERTS),
+    )
+
+    if include_sensors:
+        if include_proxy:
             entities.append(NpmSwitchesProxySensor(coordinator, entry, "enabled"))
             entities.append(NpmSwitchesProxySensor(coordinator, entry, "disabled"))
-        if entry.data["include_redirection_hosts"]:
+        if include_redir:
             entities.append(NpmSwitchesRedirSensor(coordinator, entry, "enabled"))
             entities.append(NpmSwitchesRedirSensor(coordinator, entry, "disabled"))
-        if entry.data["include_stream_hosts"]:
+        if include_streams:
             entities.append(NpmSwitchesStreamSensor(coordinator, entry, "enabled"))
             entities.append(NpmSwitchesStreamSensor(coordinator, entry, "disabled"))
-        if entry.data["include_dead_hosts"]:
+        if include_dead:
             entities.append(NpmSwitchesDeadSensor(coordinator, entry, "enabled"))
             entities.append(NpmSwitchesDeadSensor(coordinator, entry, "disabled"))
 
-    if "include_certificate_sensors" in entry.data:
-        if entry.data["include_certificate_sensors"]:
-            for cert in certificates.values():
-                entities.append(NpmSwitchesCertSensor(coordinator, entry, cert))
+    if include_certs:
+        for cert in certificates.values():
+            entities.append(NpmSwitchesCertSensor(coordinator, entry, cert))
 
     async_add_entities(entities, True)
 
