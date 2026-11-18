@@ -18,6 +18,7 @@ from .const import (
     CONF_INCLUDE_DEAD,
     CONF_INCLUDE_SENSORS,
     CONF_INCLUDE_CERTS,
+    CONF_INCLUDE_ACCESS_LISTS,
     DEFAULT_USERNAME,
     DEFAULT_PASSWORD,
     DEFAULT_NPM_URL,
@@ -27,6 +28,7 @@ from .const import (
     DEFAULT_INCLUDE_DEAD,
     DEFAULT_INCLUDE_SENSORS,
     DEFAULT_INCLUDE_CERTS,
+    DEFAULT_INCLUDE_ACCESS_LISTS,
 )
 
 
@@ -83,12 +85,12 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return await self._show_config_form()
 
-    # @staticmethod
-    # @callback
-    # def async_get_options_flow(config_entry):
-    #     return BlueprintOptionsFlowHandler(config_entry)
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return NPMSwitchesOptionsFlowHandler()
 
-    async def _show_config_form(self):  # pylint: disable=unused-argument
+    async def _show_config_form(self, user_input=None):  # pylint: disable=unused-argument
         """Show the configuration form to edit location data."""
         return self.async_show_form(
             step_id="user",
@@ -97,12 +99,13 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Required(CONF_USERNAME, default=DEFAULT_USERNAME): str,
                     vol.Required(CONF_PASSWORD, default=DEFAULT_PASSWORD): str,
                     vol.Required(CONF_NPM_URL, default=DEFAULT_NPM_URL): str,
-                    vol.Optional(CONF_INCLUDE_SENSORS,default=DEFAULT_INCLUDE_SENSORS): bool,
-                    vol.Optional(CONF_INDLUDE_PROXY,default=DEFAULT_INDLUDE_PROXY): bool,
-                    vol.Optional(CONF_INCLUDE_REDIR,default=DEFAULT_INCLUDE_REDIR): bool,
-                    vol.Optional(CONF_INCLUDE_STREAMS,default=DEFAULT_INCLUDE_STREAMS): bool,
-                    vol.Optional(CONF_INCLUDE_DEAD,default=DEFAULT_INCLUDE_DEAD): bool,
-                    vol.Optional(CONF_INCLUDE_CERTS,default=DEFAULT_INCLUDE_CERTS): bool
+                    vol.Optional(CONF_INCLUDE_SENSORS, default=DEFAULT_INCLUDE_SENSORS): bool,
+                    vol.Optional(CONF_INDLUDE_PROXY, default=DEFAULT_INDLUDE_PROXY): bool,
+                    vol.Optional(CONF_INCLUDE_REDIR, default=DEFAULT_INCLUDE_REDIR): bool,
+                    vol.Optional(CONF_INCLUDE_STREAMS, default=DEFAULT_INCLUDE_STREAMS): bool,
+                    vol.Optional(CONF_INCLUDE_DEAD, default=DEFAULT_INCLUDE_DEAD): bool,
+                    vol.Optional(CONF_INCLUDE_CERTS, default=DEFAULT_INCLUDE_CERTS): bool,
+                    vol.Optional(CONF_INCLUDE_ACCESS_LISTS, default=DEFAULT_INCLUDE_ACCESS_LISTS): bool,
                 }
             ),
             errors=self._errors,
@@ -129,59 +132,71 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return None
 
 
-# class BlueprintOptionsFlowHandler(config_entries.OptionsFlow):
-#     """Blueprint config flow options handler."""
+class NPMSwitchesOptionsFlowHandler(config_entries.OptionsFlow):
+    """NPM Switches config flow options handler."""
 
-#     def __init__(self, config_entry):
-#         """Initialize HACS options flow."""
-#         self.config_entry = config_entry
-#         self.options = dict(config_entry.options)
+    async def async_step_init(self, user_input=None):
+        """Manage the options."""
+        return await self.async_step_user(user_input)
 
-#     async def async_step_init(self, user_input=None):  # pylint: disable=unused-argument
-#         """Manage the options."""
-#         return await self.async_step_user()
+    async def async_step_user(self, user_input=None):
+        """Handle a flow initialized by the user."""
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
 
-#     async def async_step_user(self, user_input=None):
-#         """Handle a flow initialized by the user."""
-#         if user_input is not None:
-#             self.options.update(user_input)
-#             return await self._update_options()
-
-#         return self.async_show_form(
-#             step_id="user",
-#             data_schema = vol.Schema(
-#                 {
-#                     vol.Optional(CONF_INDLUDE_PROXY,default=self.config_entry.options.get(CONF_INDLUDE_PROXY, DEFAULT_INDLUDE_PROXY),): bool,
-#                     vol.Optional(
-#                         CONF_INCLUDE_REDIR,
-#                         default=self.config_entry.options.get(
-#                             CONF_INCLUDE_REDIR, DEFAULT_INCLUDE_REDIR
-#                         ),
-#                     ): bool,
-#                     vol.Optional(
-#                         CONF_INCLUDE_STREAMS,
-#                         default=self.config_entry.options.get(
-#                             CONF_INCLUDE_STREAMS, DEFAULT_INCLUDE_STREAMS
-#                         ),
-#                     ): bool,
-#                     vol.Optional(
-#                         CONF_INCLUDE_DEAD,
-#                         default=self.config_entry.options.get(
-#                             CONF_INCLUDE_DEAD, DEFAULT_INCLUDE_DEAD
-#                         ),
-#                     ): bool,
-#                     vol.Optional(
-#                         CONF_INCLUDE_SENSORS,
-#                         default=self.config_entry.options.get(
-#                             CONF_INCLUDE_SENSORS, DEFAULT_INCLUDE_SENSORS
-#                         ),
-#                     ): bool,
-#                 }
-#             )
-#         )
-
-#     async def _update_options(self):
-#         """Update config entry options."""
-#         return self.async_create_entry(
-#             title=self.config_entry.data.get(CONF_USERNAME), data=self.options
-#         )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_INDLUDE_PROXY,
+                        default=self.config_entry.options.get(
+                            CONF_INDLUDE_PROXY,
+                            self.config_entry.data.get(CONF_INDLUDE_PROXY, DEFAULT_INDLUDE_PROXY),
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_INCLUDE_REDIR,
+                        default=self.config_entry.options.get(
+                            CONF_INCLUDE_REDIR,
+                            self.config_entry.data.get(CONF_INCLUDE_REDIR, DEFAULT_INCLUDE_REDIR),
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_INCLUDE_STREAMS,
+                        default=self.config_entry.options.get(
+                            CONF_INCLUDE_STREAMS,
+                            self.config_entry.data.get(CONF_INCLUDE_STREAMS, DEFAULT_INCLUDE_STREAMS),
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_INCLUDE_DEAD,
+                        default=self.config_entry.options.get(
+                            CONF_INCLUDE_DEAD,
+                            self.config_entry.data.get(CONF_INCLUDE_DEAD, DEFAULT_INCLUDE_DEAD),
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_INCLUDE_SENSORS,
+                        default=self.config_entry.options.get(
+                            CONF_INCLUDE_SENSORS,
+                            self.config_entry.data.get(CONF_INCLUDE_SENSORS, DEFAULT_INCLUDE_SENSORS),
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_INCLUDE_CERTS,
+                        default=self.config_entry.options.get(
+                            CONF_INCLUDE_CERTS,
+                            self.config_entry.data.get(CONF_INCLUDE_CERTS, DEFAULT_INCLUDE_CERTS),
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_INCLUDE_ACCESS_LISTS,
+                        default=self.config_entry.options.get(
+                            CONF_INCLUDE_ACCESS_LISTS,
+                            self.config_entry.data.get(CONF_INCLUDE_ACCESS_LISTS, DEFAULT_INCLUDE_ACCESS_LISTS),
+                        ),
+                    ): bool,
+                }
+            ),
+        )

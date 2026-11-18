@@ -13,7 +13,8 @@
                     "include_stream_hosts": "Inclure les hôtes de flux",
                     "include_dead_hosts": "Inclure les hôtes morts",
                     "include_enable_disable_count_sensors": "Inclure les capteurs de comptage activés/désactivés",
-                    "include_certificate_sensors": "Inclure des capteurs et des boutons de certificat"
+                    "include_certificate_sensors": "Inclure des capteurs et des boutons de certificat",
+                    "include_access_lists": "Inclure les listes d'accès"
                 }
             }
         },
@@ -27,10 +28,16 @@
     "options": {
         "step": {
             "user": {
+                "title": "Options NPM",
+                "description": "Configurer les options de NPM Switches",
                 "data": {
-                    "binary_sensor": "Capteur binaire activé",
-                    "sensor": "Capteur activé",
-                    "switch": "Interrupteur activé"
+                    "include_proxy_hosts": "Inclure les hôtes proxy",
+                    "include_redirection_hosts": "Inclure les hôtes de redirection",
+                    "include_stream_hosts": "Inclure les hôtes de flux",
+                    "include_dead_hosts": "Inclure les hôtes morts",
+                    "include_enable_disable_count_sensors": "Inclure les capteurs de comptage activés/désactivés",
+                    "include_certificate_sensors": "Inclure des capteurs et des boutons de certificat",
+                    "include_access_lists": "Inclure les listes d'accès"
                 }
             }
         }

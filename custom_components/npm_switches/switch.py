@@ -6,7 +6,17 @@ from homeassistant.util import slugify
 # from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
 
-from .const import DOMAIN
+from .const import (
+    DOMAIN,
+    CONF_INDLUDE_PROXY,
+    CONF_INCLUDE_REDIR,
+    CONF_INCLUDE_STREAMS,
+    CONF_INCLUDE_DEAD,
+    DEFAULT_INDLUDE_PROXY,
+    DEFAULT_INCLUDE_REDIR,
+    DEFAULT_INCLUDE_STREAMS,
+    DEFAULT_INCLUDE_DEAD,
+)
 from .entity import NpmSwitchesEntity
 from . import NpmSwitchesUpdateCoordinator
 
@@ -14,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Setup sensor platform."""
+    """Setup switch platform."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
     api = hass.data[DOMAIN][entry.entry_id].api
     proxy_hosts = await api.get_proxy_hosts()
@@ -23,16 +33,33 @@ async def async_setup_entry(hass, entry, async_add_entities):
     dead_hosts = await api.get_dead_hosts()
     entities = []
 
-    if entry.data["include_proxy_hosts"]:
+    include_proxy = entry.options.get(
+        CONF_INDLUDE_PROXY,
+        entry.data.get(CONF_INDLUDE_PROXY, DEFAULT_INDLUDE_PROXY),
+    )
+    include_redir = entry.options.get(
+        CONF_INCLUDE_REDIR,
+        entry.data.get(CONF_INCLUDE_REDIR, DEFAULT_INCLUDE_REDIR),
+    )
+    include_streams = entry.options.get(
+        CONF_INCLUDE_STREAMS,
+        entry.data.get(CONF_INCLUDE_STREAMS, DEFAULT_INCLUDE_STREAMS),
+    )
+    include_dead = entry.options.get(
+        CONF_INCLUDE_DEAD,
+        entry.data.get(CONF_INCLUDE_DEAD, DEFAULT_INCLUDE_DEAD),
+    )
+
+    if include_proxy:
         for proxy_host in proxy_hosts.values():
             entities.append(NpmProxyBinarySwitch(coordinator, entry, proxy_host))
-    if entry.data["include_redirection_hosts"]:
+    if include_redir:
         for redir_host in redir_hosts.values():
             entities.append(NpmRedirBinarySwitch(coordinator, entry, redir_host))
-    if entry.data["include_stream_hosts"]:
+    if include_streams:
         for stream_host in stream_hosts.values():
             entities.append(NpmStreamBinarySwitch(coordinator, entry, stream_host))
-    if entry.data["include_dead_hosts"]:
+    if include_dead:
         for dead_host in dead_hosts.values():
             entities.append(NpmDeadBinarySwitch(coordinator, entry, dead_host))
 
@@ -93,6 +120,7 @@ class NpmProxyBinarySwitch(NpmSwitchesEntity, SwitchEntity):
         return {
             "id": self.host["id"],
             "domain_names": self.host["domain_names"],
+            "access_list_id": self.host.get("access_list_id"),
         }
 
 class NpmRedirBinarySwitch(NpmSwitchesEntity, SwitchEntity):

@@ -18,7 +18,8 @@ BINARY_SENSOR_DEVICE_CLASS = "connectivity"
 SENSOR = "sensor"
 SWITCH = "switch"
 BUTTON = 'button'
-PLATFORMS = [SENSOR, SWITCH, BUTTON]
+SELECT = "select"
+PLATFORMS = [SENSOR, SWITCH, BUTTON, SELECT]
 
 
 # Configuration and options
@@ -32,6 +33,7 @@ CONF_INCLUDE_STREAMS = "include_stream_hosts"
 CONF_INCLUDE_DEAD = "include_dead_hosts"
 CONF_INCLUDE_SENSORS = "include_enable_disable_count_sensors"
 CONF_INCLUDE_CERTS = "include_certificate_sensors"
+CONF_INCLUDE_ACCESS_LISTS = "include_access_lists"
 DEFAULT_ENABLED = ""
 DEFAULT_USERNAME = ""
 DEFAULT_PASSWORD = ""
@@ -42,6 +44,8 @@ DEFAULT_INCLUDE_STREAMS = False
 DEFAULT_INCLUDE_DEAD = False
 DEFAULT_INCLUDE_SENSORS = True
 DEFAULT_INCLUDE_CERTS = False
+DEFAULT_INCLUDE_ACCESS_LISTS = False
+DEFAULT_ACCESS_LIST_NAME = "Publicly Accessible"
 
 # Defaults
 DEFAULT_NAME = DOMAIN

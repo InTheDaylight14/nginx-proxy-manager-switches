@@ -5,22 +5,26 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.util import slugify, dt
 
-from .const import DOMAIN
+from .const import DOMAIN, CONF_INCLUDE_CERTS, DEFAULT_INCLUDE_CERTS
 from .entity import NpmSwitchesEntity
 from . import NpmSwitchesUpdateCoordinator
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Setup sensor platform."""
+    """Setup button platform."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
     api = hass.data[DOMAIN][entry.entry_id].api
     certificates = await api.get_certificates()
     entities = []
 
-    if "include_certificate_sensors" in entry.data:
-        if entry.data["include_certificate_sensors"]:
-            for cert in certificates.values():
-                entities.append(NpmSwitchesCertificateRenewButton(coordinator, entry, cert))
+    include_certs = entry.options.get(
+        CONF_INCLUDE_CERTS,
+        entry.data.get(CONF_INCLUDE_CERTS, DEFAULT_INCLUDE_CERTS),
+    )
+
+    if include_certs:
+        for cert in certificates.values():
+            entities.append(NpmSwitchesCertificateRenewButton(coordinator, entry, cert))
 
     async_add_entities(entities, True)
 
