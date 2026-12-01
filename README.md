@@ -39,11 +39,13 @@ This integration provides the following entities:
     - Number of enabled and disabled proxy hosts (and, if enabled  during configuration, redirection, stream, and 404 hosts)
 - Buttons:
     - Renew certificate buttons
+- Select:
+    - Access List selection for each proxy host
 
 Features to be developed:
 - Truly unique Unique IDs
 - Reconfiguration of an entry should the NPM url or login info change
-- Better error messages on failed configuration
+- Better error messages on failed configuration, improved via #29
 
 If you want to contribute to this please read the [Contribution guidelines](CONTRIBUTING.md)
 
