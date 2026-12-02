@@ -1,4 +1,5 @@
 """Constants for NPM Switches."""
+
 # Base component constants
 NAME = "NPM Switches"
 DOMAIN = "npm_switches"
@@ -17,7 +18,7 @@ BINARY_SENSOR_DEVICE_CLASS = "connectivity"
 # BINARY_SENSOR = "binary_sensor"
 SENSOR = "sensor"
 SWITCH = "switch"
-BUTTON = 'button'
+BUTTON = "button"
 SELECT = "select"
 PLATFORMS = [SENSOR, SWITCH, BUTTON, SELECT]
 
@@ -27,6 +28,9 @@ CONF_ENABLED = "enabled"
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
 CONF_NPM_URL = "npm_url"
+CONF_TOKEN = "token"
+CONF_TOKEN_EXPIRES = "token_expires"
+CONF_TFA_CODE = "code"
 CONF_INDLUDE_PROXY = "include_proxy_hosts"
 CONF_INCLUDE_REDIR = "include_redirection_hosts"
 CONF_INCLUDE_STREAMS = "include_stream_hosts"

@@ -16,13 +16,35 @@
                     "include_certificate_sensors": "Inclure des capteurs et des boutons de certificat",
                     "include_access_lists": "Inclure les listes d'accès"
                 }
+            },
+            "tfa": {
+                "title": "Authentification à deux facteurs",
+                "description": "Saisissez le code à 6 chiffres de votre application d'authentification ou un code de secours à 8 caractères.",
+                "data": {
+                    "code": "Code de vérification"
+                },
+                "data_description": {
+                    "code": "Code à 6 chiffres de votre application d'authentification ou code de secours."
+                }
+            },
+            "reauth_confirm": {
+                "title": "Se ré-authentifier auprès de Nginx Proxy Manager",
+                "description": "Votre session Nginx Proxy Manager a expiré. Confirmez vos identifiants pour vous reconnecter.",
+                "data": {
+                    "username": "Identifiant",
+                    "password": "Mot de Passe"
+                }
             }
         },
         "error": {
-            "auth": "Identifiant ou mot de passe erroné."
+            "auth": "Identifiant ou mot de passe invalide.",
+            "cannot_connect": "Impossible de se connecter à Nginx Proxy Manager. Vérifiez l'URL et le port.",
+            "invalid_tfa": "Code de vérification invalide. Veuillez réessayer."
         },
         "abort": {
-            "single_instance_allowed": "Une seule instance est autorisée."
+            "already_configured": "Cette instance Nginx Proxy Manager est déjà configurée.",
+            "single_instance_allowed": "Une seule instance est autorisée.",
+            "reauth_successful": "La ré-authentification a réussi."
         }
     },
     "options": {

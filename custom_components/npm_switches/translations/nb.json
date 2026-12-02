@@ -16,13 +16,35 @@
                     "include_certificate_sensors": "Inkluder sertifikatsensorer og knapper",
                     "include_access_lists": "Inkluder tilgangslister"
                 }
+            },
+            "tfa": {
+                "title": "Tofaktorautentisering",
+                "description": "Skriv inn den 6-sifrede koden fra autentiseringsappen din eller en 8-tegns reservekode.",
+                "data": {
+                    "code": "Bekreftelseskode"
+                },
+                "data_description": {
+                    "code": "6-sifret kode fra autentiseringsappen eller en reservekode."
+                }
+            },
+            "reauth_confirm": {
+                "title": "Autentiser på nytt med Nginx Proxy Manager",
+                "description": "Økten din i Nginx Proxy Manager har utløpt. Bekreft innloggingsinformasjonen for å logge inn på nytt.",
+                "data": {
+                    "username": "Brukernavn",
+                    "password": "Passord"
+                }
             }
         },
         "error": {
-            "auth": "Brukernavn/Passord er feil."
+            "auth": "Ugyldig brukernavn eller passord.",
+            "cannot_connect": "Kan ikke koble til Nginx Proxy Manager. Kontroller URL og port.",
+            "invalid_tfa": "Ugyldig bekreftelseskode. Prøv på nytt."
         },
         "abort": {
-            "single_instance_allowed": "Denne integrasjonen kan kun konfigureres en gang."
+            "already_configured": "Denne Nginx Proxy Manager-forekomsten er allerede konfigurert.",
+            "single_instance_allowed": "Denne integrasjonen kan kun konfigureres en gang.",
+            "reauth_successful": "Ny autentisering var vellykket."
         }
     },
     "options": {

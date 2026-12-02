@@ -30,7 +30,9 @@
 
 ## Usage
 
-'NPM Switches' offers integration with a local Nginx Proxy Manager server/instance. It will login into and retrieve a token from the NPM server every 24 hours. This token is used to query the state of each proxy host every 60 seconds. It is also used to enable or disable a proxy host via local api call to the NPM server.
+'NPM Switches' offers integration with a local Nginx Proxy Manager server/instance. It will login into and retrieve a token from the NPM server every 24 hours (proactively refreshing the token without storing any 2FA secret). This token is used to query the state of each proxy host every 60 seconds. It is also used to enable or disable a proxy host via local api call to the NPM server.
+
+If Two-Factor Authentication (2FA) is enabled on your NPM account, setup will prompt you for a one-time 6-digit verification code (or 8-character backup code) after validating your username and password. The session token is persisted and automatically refreshed; if it ever expires (for example, after more than 24 hours offline), Home Assistant will prompt you to re-authenticate.
 
 This integration provides the following entities:
 - Switches - One switch for every proxy host that is configured
