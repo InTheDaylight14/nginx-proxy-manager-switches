@@ -3,7 +3,8 @@
 import logging
 import asyncio
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import timedelta, timezone
+import functools
 import socket
 
 # from typing import Optional
@@ -46,6 +47,39 @@ class NpmSwitchesInvalidTwoFactorError(NpmSwitchesAuthError):
     """2FA verification code was rejected."""
 
 
+class _TokenRejected(Exception):
+    """Internal: NPM answered HTTP 401 to an authenticated request."""
+
+
+def _parse_expires(value: str | None):
+    """Parse an ISO expiry into an aware datetime (expired now if invalid)."""
+    parsed = dt.parse_datetime(value) if value else None
+    if parsed is None:
+        return dt.utcnow()
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def _raise_ha_error_on_auth(func):
+    """Surface auth failures from user actions as clean Home Assistant errors."""
+
+    @functools.wraps(func)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await func(*args, **kwargs)
+        except NpmSwitchesAuthError as exception:
+            try:
+                from homeassistant.exceptions import HomeAssistantError
+            except ImportError:  # pragma: no cover - HA always present at runtime
+                raise exception
+            raise HomeAssistantError(
+                f"NPM authentication failed, re-authentication required: {exception}"
+            ) from exception
+
+    return wrapper
+
+
 class NpmSwitchesApiClient:
     """Handle api calls to NPM instance."""
 
@@ -67,8 +101,8 @@ class NpmSwitchesApiClient:
         self._on_token_update = on_token_update
         self._token = token
         self._token_expires_iso = token_expires
-        parsed_expires = dt.parse_datetime(token_expires) if token_expires else None
-        self._token_expires = parsed_expires or dt.utcnow()
+        self._token_expires = _parse_expires(token_expires)
+        self._auth_lock = asyncio.Lock()
         self._headers = {"Authorization": "Bearer " + token} if token else None
         self.proxy_hosts_data = None
         self.redir_hosts_data = None
@@ -201,7 +235,7 @@ class NpmSwitchesApiClient:
         """Update stored token, expiration, headers, and notify listener."""
         self._token = token
         self._token_expires_iso = expires_iso
-        self._token_expires = dt.parse_datetime(expires_iso) or dt.utcnow()
+        self._token_expires = _parse_expires(expires_iso)
         self._headers = {
             "Authorization": "Bearer " + self._token,
         }
@@ -278,16 +312,20 @@ class NpmSwitchesApiClient:
 
     async def async_check_token_expiration(self) -> None:
         """Check if token expired or is nearing expiration."""
-        utcnow = dt.utcnow()
+        async with self._auth_lock:
+            utcnow = dt.utcnow()
 
-        if self._token is not None and utcnow < self._token_expires:
-            if utcnow >= self._token_expires - timedelta(hours=12):
-                if not await self.async_refresh_token():
-                    await self.async_get_new_token()
-            return
+            if self._token is not None and utcnow < self._token_expires:
+                if utcnow >= self._token_expires - timedelta(hours=12):
+                    # Best effort: the current token is still valid, so a failed
+                    # refresh must not force a full login (which needs 2FA).
+                    # It is retried on the next call.
+                    await self.async_refresh_token()
+                return
 
-        await self.async_get_new_token()
+            await self.async_get_new_token()
 
+    @_raise_ha_error_on_auth
     async def enable_host(self, host_id: str, host_type: str) -> None:
         """Enable the passed host
         Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
@@ -311,6 +349,7 @@ class NpmSwitchesApiClient:
                 response["error"]["message"],
             )
 
+    @_raise_ha_error_on_auth
     async def disable_host(self, host_id: str, host_type: str) -> None:
         """Disable the passed host.
         Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
@@ -378,6 +417,7 @@ class NpmSwitchesApiClient:
         """Get a single certificate"""
         return self.certificates_data[certificate_id]
 
+    @_raise_ha_error_on_auth
     async def renew_certificate(self, certificate_id: int) -> None:
         """Renew the passed certificate"""
         url = (
@@ -418,6 +458,7 @@ class NpmSwitchesApiClient:
             return None
         return self.access_lists_data.get(str(access_list_id))
 
+    @_raise_ha_error_on_auth
     async def set_proxy_host_access_list(
         self, host_id: str, access_list_id: int
     ) -> dict | None:
@@ -487,7 +528,12 @@ class NpmSwitchesApiClient:
         return self._npm_url
 
     async def api_wrapper(
-        self, method: str, url: str, data: dict = None, headers: dict = None
+        self,
+        method: str,
+        url: str,
+        data: dict = None,
+        headers: dict = None,
+        _retry: bool = True,
     ) -> dict:
         """Get information from the API."""
         if method not in ("token", "token_refresh"):
@@ -499,17 +545,13 @@ class NpmSwitchesApiClient:
                 if method in ("get", "token_refresh"):
                     response = await self._session.get(url, headers=headers)
                     if method != "token_refresh" and response.status == 401:
-                        self._token = None
-                        self._headers = None
-                        raise NpmSwitchesAuthError("NPM rejected token (HTTP 401)")
+                        raise _TokenRejected()
                     return await response.json()
 
                 elif method == "put":
                     response = await self._session.put(url, headers=headers, json=data)
                     if response.status == 401:
-                        self._token = None
-                        self._headers = None
-                        raise NpmSwitchesAuthError("NPM rejected token (HTTP 401)")
+                        raise _TokenRejected()
                     try:
                         return await response.json()
                     except Exception:
@@ -520,20 +562,28 @@ class NpmSwitchesApiClient:
                         url, headers=headers, json=data
                     )
                     if response.status == 401:
-                        self._token = None
-                        self._headers = None
-                        raise NpmSwitchesAuthError("NPM rejected token (HTTP 401)")
+                        raise _TokenRejected()
 
                 elif method == "post" or method == "token":
                     response = await self._session.post(url, headers=headers, json=data)
                     if method != "token" and response.status == 401:
-                        self._token = None
-                        self._headers = None
-                        raise NpmSwitchesAuthError("NPM rejected token (HTTP 401)")
+                        raise _TokenRejected()
                     return await response.json()
 
         except NpmSwitchesAuthError:
             raise
+
+        except _TokenRejected:
+            self._token = None
+            self._headers = None
+            if not _retry:
+                raise NpmSwitchesAuthError("NPM rejected token (HTTP 401)")
+            # Try one silent re-login. Raises NpmSwitchesAuthError (including the
+            # 2FA-required subclass) if interactive re-authentication is needed.
+            await self.async_get_new_token()
+            return await self.api_wrapper(
+                method, url, data=data, headers=None, _retry=False
+            )
 
         except asyncio.TimeoutError as exception:
             _LOGGER.error(

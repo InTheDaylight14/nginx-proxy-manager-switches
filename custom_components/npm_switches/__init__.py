@@ -77,7 +77,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
 
     def _persist_token(new_token: str, new_expires: str) -> None:
         """Persist refreshed JWT without triggering a full entry reload."""
-        coordinator.suppress_reload = True
         hass.config_entries.async_update_entry(
             entry,
             data={
@@ -113,7 +112,9 @@ class NpmSwitchesUpdateCoordinator(DataUpdateCoordinator):
         self.api = client
         self.platforms = []
         self.entry = entry
-        self.suppress_reload = False
+        # Reloads are only needed when options change; token persistence and
+        # reauth (which reloads explicitly) only touch entry.data.
+        self.options_snapshot = dict(entry.options)
 
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=SCAN_INTERVAL)
 
@@ -216,8 +217,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload config entry."""
     coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-    if coordinator is not None and coordinator.suppress_reload:
-        coordinator.suppress_reload = False
+    if coordinator is not None and coordinator.options_snapshot == dict(entry.options):
         return
     await async_unload_entry(hass, entry)
     await async_setup_entry(hass, entry)

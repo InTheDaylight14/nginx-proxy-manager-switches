@@ -213,10 +213,10 @@ class TestNpm2FAApiClient(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session.calls[0][0], "GET")
         self.assertEqual(session.calls[0][1], f"{self.NPM_URL}/api/tokens")
 
-    async def test_refresh_failure_on_2fa_account_raises_tfa_required(self):
+    async def test_refresh_failure_keeps_still_valid_token(self):
+        """A failed refresh must not force a 2FA login while the token is valid."""
         session = _FakeSession(
             get_responses=[{"error": {"code": 401, "message": "Token expired"}}],
-            post_responses=[{"requires_2fa": True, "challenge_token": "chal-reauth"}],
         )
         client = api_mod.NpmSwitchesApiClient(
             "admin@example.com",
@@ -226,8 +226,9 @@ class TestNpm2FAApiClient(unittest.IsolatedAsyncioTestCase):
             token="jwt-old",
             token_expires=_iso_in(6),
         )
-        with self.assertRaises(api_mod.NpmSwitchesTwoFactorRequiredError):
-            await client.async_check_token_expiration()
+        await client.async_check_token_expiration()
+        self.assertEqual(client.token, "jwt-old")
+        self.assertEqual(len(session.calls), 1)
 
     async def test_expired_token_on_2fa_account_raises_tfa_required(self):
         session = _FakeSession(
@@ -244,11 +245,54 @@ class TestNpm2FAApiClient(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(api_mod.NpmSwitchesTwoFactorRequiredError):
             await client.async_check_token_expiration()
 
-    async def test_http_401_clears_token_and_raises_auth_error(self):
+    async def test_http_401_silently_relogs_in_without_2fa(self):
+        new_exp = _iso_in(24)
+        session = _FakeSession(
+            get_responses=[
+                _FakeResponse({"error": {"message": "Unauthorized"}}, status=401),
+                [{"id": 1, "enabled": 1}],
+            ],
+            post_responses=[{"token": "jwt-new", "expires": new_exp}],
+        )
+        client = api_mod.NpmSwitchesApiClient(
+            "admin@example.com",
+            "pw",
+            self.NPM_URL,
+            session,
+            token="jwt-revoked",
+            token_expires=_iso_in(20),
+        )
+        hosts = await client.get_proxy_hosts()
+        self.assertIn("1", hosts)
+        self.assertEqual(client.token, "jwt-new")
+        self.assertEqual(session.calls[-1][2], {"Authorization": "Bearer jwt-new"})
+
+    async def test_http_401_on_2fa_account_raises_tfa_required(self):
         session = _FakeSession(
             get_responses=[
                 _FakeResponse({"error": {"message": "Unauthorized"}}, status=401)
-            ]
+            ],
+            post_responses=[{"requires_2fa": True, "challenge_token": "chal"}],
+        )
+        client = api_mod.NpmSwitchesApiClient(
+            "admin@example.com",
+            "pw",
+            self.NPM_URL,
+            session,
+            token="jwt-valid",
+            token_expires=_iso_in(20),
+        )
+        with self.assertRaises(api_mod.NpmSwitchesTwoFactorRequiredError):
+            await client.get_proxy_hosts()
+        self.assertIsNone(client.token)
+
+    async def test_repeated_401_after_relogin_raises_auth_error(self):
+        session = _FakeSession(
+            get_responses=[
+                _FakeResponse({"error": {"message": "Unauthorized"}}, status=401),
+                _FakeResponse({"error": {"message": "Unauthorized"}}, status=401),
+            ],
+            post_responses=[{"token": "jwt-new", "expires": _iso_in(24)}],
         )
         client = api_mod.NpmSwitchesApiClient(
             "admin@example.com",
@@ -261,6 +305,22 @@ class TestNpm2FAApiClient(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(api_mod.NpmSwitchesAuthError):
             await client.get_proxy_hosts()
         self.assertIsNone(client.token)
+
+    async def test_naive_expiry_is_treated_as_utc(self):
+        naive = (datetime.now(timezone.utc) + timedelta(hours=20)).replace(
+            tzinfo=None
+        )
+        session = _FakeSession()
+        client = api_mod.NpmSwitchesApiClient(
+            "admin@example.com",
+            "pw",
+            self.NPM_URL,
+            session,
+            token="jwt-persisted",
+            token_expires=naive.isoformat(),
+        )
+        await client.async_check_token_expiration()
+        self.assertEqual(client.token, "jwt-persisted")
 
     async def test_unreachable_url_raises_connection_error(self):
         session = _FakeSession(

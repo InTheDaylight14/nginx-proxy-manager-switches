@@ -34,6 +34,8 @@
 
 If Two-Factor Authentication (2FA) is enabled on your NPM account, setup will prompt you for a one-time 6-digit verification code (or 8-character backup code) after validating your username and password. The session token is persisted and automatically refreshed; if it ever expires (for example, after more than 24 hours offline), Home Assistant will prompt you to re-authenticate.
 
+**Security note:** your NPM password and session token are stored in the Home Assistant config entry. Use an `https://` NPM URL where possible; over plain `http://` the password, 2FA code and token are sent unencrypted on your network.
+
 This integration provides the following entities:
 - Switches - One switch for every proxy host that is configured
     - Optional Switches: Redirection Hosts, Streams, 404 Hosts
