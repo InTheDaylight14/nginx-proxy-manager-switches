@@ -3,7 +3,7 @@
         "step": {
             "user": {
                 "title": "NPM",
-                "description": "Hvis du trenger hjep til konfigurasjon ta en titt her: https://github.com/InTheDaylight14/nginx-proxy-manager-switches",
+                "description": "Hvis du trenger hjep til konfigurasjon ta en titt her: {docs_url}",
                 "data": {
                     "username": "Brukernavn",
                     "password": "Passord",

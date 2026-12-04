@@ -3,13 +3,10 @@ from unittest.mock import call, patch
 
 from homeassistant.components.switch import SERVICE_TURN_OFF, SERVICE_TURN_ON
 from homeassistant.const import ATTR_ENTITY_ID
-from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.npm_switches import async_setup_entry
 from custom_components.npm_switches.const import (
-    DEFAULT_NAME,
     DOMAIN,
     SWITCH,
 )
@@ -21,16 +18,17 @@ from .const import (
     MOCK_NPM_URL,
 )
 
-import pytest
-
-pytestmark = pytest.mark.asyncio
 
 
 async def test_registry_entries(hass, aioclient_mock, bypass_new_token):
     """Tests devices are registered in the entity registry."""
     entry_id = "test"
     config_entry = MockConfigEntry(
-        domain=DOMAIN, data=MOCK_CONFIG, entry_id=entry_id, options=None
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        entry_id=entry_id,
+        options=None,
+        title="npm",
     )
 
     # Mock the api call to get proxy data, this allows setup to complete successfully.
@@ -39,23 +37,28 @@ async def test_registry_entries(hass, aioclient_mock, bypass_new_token):
         json=MOCK_PROXY_HOSTS_LIST,
     )
 
-    assert await async_setup_entry(hass, config_entry)
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
     entity_registry = er.async_get(hass)
 
-    entry = entity_registry.async_get("switch.npm_my_domain_com")
-    assert entry.unique_id == entry_id + "_npm_my_domain_com"
+    entry = entity_registry.async_get("switch.npm_proxy_my_domain_com")
+    assert entry.unique_id == entry_id + " Proxy My domain com"
 
-    entry = entity_registry.async_get("switch.npm_other_domain_com")
-    assert entry.unique_id == entry_id + "_npm_other_domain_com"
+    entry = entity_registry.async_get("switch.npm_proxy_other_domain_com")
+    assert entry.unique_id == entry_id + " Proxy Other domain com"
 
 
 async def test_switch_services(hass, aioclient_mock, bypass_new_token):
     """Test switch services."""
     # Create a mock entry so we don't have to go through config flow
     config_entry = MockConfigEntry(
-        domain=DOMAIN, data=MOCK_CONFIG, entry_id="test", options=None
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        entry_id="test",
+        options=None,
+        title="npm",
     )
 
     # Mock the api call to get proxy data, this allows setup to complete successfully.
@@ -64,11 +67,12 @@ async def test_switch_services(hass, aioclient_mock, bypass_new_token):
         json=MOCK_PROXY_HOSTS_LIST,
     )
 
-    assert await async_setup_entry(hass, config_entry)
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
     # Retrieve state of switch entity to test
-    state = hass.states.get("switch.npm_my_domain_com")
+    state = hass.states.get("switch.npm_proxy_my_domain_com")
     proxy_id = str(state.attributes["id"])
 
     # Mock enable and diable api calls for this entity, make them return True for a successful api call.
@@ -84,31 +88,31 @@ async def test_switch_services(hass, aioclient_mock, bypass_new_token):
 
     # Ensure the enable/disable functions are called when turning the switch on/off
     with patch(
-        "custom_components.npm_switches.NpmSwitchesApiClient.enable_proxy"
-    ) as enable_proxy:
+        "custom_components.npm_switches.NpmSwitchesApiClient.enable_host"
+    ) as enable_host:
         await hass.services.async_call(
             SWITCH,
             SERVICE_TURN_ON,
-            service_data={ATTR_ENTITY_ID: "switch.npm_my_domain_com"},
+            service_data={ATTR_ENTITY_ID: "switch.npm_proxy_my_domain_com"},
             blocking=True,
         )
-        assert enable_proxy.called
-        assert enable_proxy.call_args == call(
-            str(MOCK_PROXY_HOSTS_DICT[proxy_id]["id"])
+        assert enable_host.called
+        assert enable_host.call_args == call(
+            str(MOCK_PROXY_HOSTS_DICT[proxy_id]["id"]), "proxy-hosts"
         )
 
     with patch(
-        "custom_components.npm_switches.NpmSwitchesApiClient.disable_proxy"
-    ) as disable_proxy:
+        "custom_components.npm_switches.NpmSwitchesApiClient.disable_host"
+    ) as disable_host:
         await hass.services.async_call(
             SWITCH,
             SERVICE_TURN_OFF,
-            service_data={ATTR_ENTITY_ID: "switch.npm_my_domain_com"},
+            service_data={ATTR_ENTITY_ID: "switch.npm_proxy_my_domain_com"},
             blocking=True,
         )
-        assert disable_proxy.called
-        assert disable_proxy.call_args == call(
-            str(MOCK_PROXY_HOSTS_DICT[proxy_id]["id"])
+        assert disable_host.called
+        assert disable_host.call_args == call(
+            str(MOCK_PROXY_HOSTS_DICT[proxy_id]["id"]), "proxy-hosts"
         )
 
 
@@ -116,7 +120,11 @@ async def test_switch_states(hass, aioclient_mock, bypass_new_token):
     """Test switch states."""
     # Create a mock entry so we don't have to go through config flow
     config_entry = MockConfigEntry(
-        domain=DOMAIN, data=MOCK_CONFIG, entry_id="test", options=None
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        entry_id="test",
+        options=None,
+        title="npm",
     )
 
     # Mock the api call to get proxy data, this allows setup to complete successfully.
@@ -125,11 +133,12 @@ async def test_switch_states(hass, aioclient_mock, bypass_new_token):
         json=MOCK_PROXY_HOSTS_LIST,
     )
 
-    assert await async_setup_entry(hass, config_entry)
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
     for proxy_host in MOCK_PROXY_HOSTS_LIST:
-        entity_id = "switch.npm_" + proxy_host["domain_names"][0].replace(".", "_")
+        entity_id = "switch.npm_proxy_" + proxy_host["domain_names"][0].replace(".", "_")
         state = hass.states.get(entity_id)
 
         if proxy_host["enabled"] == 1:

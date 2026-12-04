@@ -1,5 +1,6 @@
 """Sensor platform for NPM Switches."""
 from datetime import datetime
+from typing import Optional
 
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass
 from homeassistant.config_entries import ConfigEntry

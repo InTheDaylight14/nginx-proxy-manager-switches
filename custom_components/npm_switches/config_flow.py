@@ -11,7 +11,6 @@ from .const import (
     CONF_PASSWORD,
     CONF_USERNAME,
     DOMAIN,
-    PLATFORMS,
     CONF_INDLUDE_PROXY,
     CONF_INCLUDE_REDIR,
     CONF_INCLUDE_STREAMS,
@@ -30,6 +29,9 @@ from .const import (
     DEFAULT_INCLUDE_CERTS,
     DEFAULT_INCLUDE_ACCESS_LISTS,
 )
+
+
+DOCS_URL = "https://github.com/InTheDaylight14/nginx-proxy-manager-switches"
 
 
 class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
@@ -109,6 +111,7 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=self._errors,
+            description_placeholders={"docs_url": DOCS_URL},
         )
 
     async def _test_credentials(self, username, password, npm_url):

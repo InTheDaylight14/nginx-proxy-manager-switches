@@ -16,7 +16,7 @@
 # pytest includes fixtures OOB which you can use as defined on this page)
 from unittest.mock import patch
 
-from .const import MOCK_PROXY_HOSTS_DICT, MOCK_TOKEN
+from .const import MOCK_NPM_URL, MOCK_PROXY_HOSTS_DICT, MOCK_TOKEN
 
 import pytest
 
@@ -110,3 +110,20 @@ def error_get_new_token_fixture():
         side_effect=Exception,
     ):
         yield
+
+
+@pytest.fixture(autouse=True)
+def mock_other_npm_endpoints(aioclient_mock):
+    """Register empty responses for NPM endpoints a test doesn't mock itself.
+
+    Every platform fetches all host types on setup, even when disabled.
+    """
+    base = MOCK_NPM_URL + "/api/nginx/"
+    for endpoint in (
+        "redirection-hosts",
+        "streams",
+        "dead-hosts",
+        "certificates",
+        "access-lists",
+    ):
+        aioclient_mock.get(base + endpoint, json=[])
