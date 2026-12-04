@@ -1,9 +1,8 @@
 """Button platform for NPM Switches."""
-from datetime import datetime
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.util import slugify, dt
+from homeassistant.util import slugify
 
 from .const import DOMAIN, CONF_INCLUDE_CERTS, DEFAULT_INCLUDE_CERTS
 from .entity import NpmSwitchesEntity

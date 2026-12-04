@@ -1,9 +1,8 @@
 """NPM Switches Entity class"""
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.util import slugify
 
-from .const import DOMAIN, NAME, VERSION, ATTRIBUTION
+from .const import DOMAIN
 
 
 class NpmSwitchesEntity(CoordinatorEntity):

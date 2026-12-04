@@ -1,19 +1,16 @@
 """Test integration_blueprint setup process."""
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ConfigEntryNotReady
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.npm_switches import (
     NpmSwitchesUpdateCoordinator,
-    async_reload_entry,
     async_setup_entry,
-    async_unload_entry,
 )
 from custom_components.npm_switches.const import DOMAIN
 
 from .const import MOCK_CONFIG
-
-pytestmark = pytest.mark.asyncio
 
 # We can pass fixtures as defined in conftest.py to tell pytest to use the fixture
 # for a given test. We can also leverage fixtures and mocks that are available in
@@ -28,21 +25,27 @@ async def test_setup_unload_and_reload_entry(hass, bypass_get_data, bypass_new_t
     # Set up the entry and assert that the values set during setup are where we expect
     # them to be. Because we have patched the NpmSwitchesUpdateCoordinator.async_get_data
     # call, no code from custom_components/integration_blueprint/api.py actually runs.
-    assert await async_setup_entry(hass, config_entry)
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.LOADED
     assert DOMAIN in hass.data and config_entry.entry_id in hass.data[DOMAIN]
-    assert (
-        type(hass.data[DOMAIN][config_entry.entry_id]) == NpmSwitchesUpdateCoordinator
+    assert isinstance(
+        hass.data[DOMAIN][config_entry.entry_id], NpmSwitchesUpdateCoordinator
     )
 
     # Reload the entry and assert that the data from above is still there
-    assert await async_reload_entry(hass, config_entry) is None
-    assert DOMAIN in hass.data and config_entry.entry_id in hass.data[DOMAIN]
-    assert (
-        type(hass.data[DOMAIN][config_entry.entry_id]) == NpmSwitchesUpdateCoordinator
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert isinstance(
+        hass.data[DOMAIN][config_entry.entry_id], NpmSwitchesUpdateCoordinator
     )
 
     # Unload the entry and verify that the data has been removed
-    assert await async_unload_entry(hass, config_entry)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.NOT_LOADED
     assert config_entry.entry_id not in hass.data[DOMAIN]
 
 

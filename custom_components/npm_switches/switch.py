@@ -1,6 +1,6 @@
 """Switch platform for npm_switches."""
 import logging
-from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
+from homeassistant.components.switch import SwitchEntity
 from homeassistant.util import slugify
 
 # from homeassistant.core import HomeAssistant

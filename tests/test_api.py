@@ -1,6 +1,5 @@
 """Tests for integration_blueprint api."""
 import asyncio
-import pytest
 
 import aiohttp
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -13,8 +12,6 @@ from .const import (
     MOCK_PROXY_HOSTS_DICT,
     MOCK_TOKEN,
 )
-
-pytestmark = pytest.mark.asyncio
 
 
 async def test_api(hass, aioclient_mock, caplog):

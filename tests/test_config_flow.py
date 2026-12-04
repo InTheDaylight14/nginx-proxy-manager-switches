@@ -6,15 +6,17 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.npm_switches.const import (
+    CONF_INCLUDE_ACCESS_LISTS,
+    CONF_INCLUDE_CERTS,
+    CONF_INCLUDE_DEAD,
+    CONF_INCLUDE_REDIR,
+    CONF_INCLUDE_SENSORS,
+    CONF_INCLUDE_STREAMS,
+    CONF_INDLUDE_PROXY,
     DOMAIN,
-    PLATFORMS,
-    SENSOR,
-    SWITCH,
 )
 
 from .const import MOCK_CONFIG
-
-pytestmark = pytest.mark.asyncio
 
 
 # This fixture bypasses the actual setup of the integration
@@ -41,7 +43,7 @@ async def test_successful_config_flow(hass, bypass_new_token):
     )
 
     #     # Check that the config flow shows the user form as the first step
-    assert result["type"] == data_entry_flow.RESULT_TYPE_FORM
+    assert result["type"] == data_entry_flow.FlowResultType.FORM
     assert result["step_id"] == "user"
 
     # If a user were to enter `test_username` for username and `test_password`
@@ -52,9 +54,10 @@ async def test_successful_config_flow(hass, bypass_new_token):
 
     # Check that the config flow is complete and a new entry is created with
     # the input data
-    assert result["type"] == data_entry_flow.RESULT_TYPE_CREATE_ENTRY
-    assert result["title"] == "test_username"
-    assert result["data"] == MOCK_CONFIG
+    assert result["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+    assert result["title"] == "test:81"
+    assert result["data"]["clean_npm_url"] == "test_81"
+    assert {**result["data"]}.items() >= MOCK_CONFIG.items()
     assert result["result"]
 
 
@@ -70,14 +73,14 @@ async def test_failed_config_flow(hass, error_on_get_new_token):
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
 
-    assert result["type"] == data_entry_flow.RESULT_TYPE_FORM
+    assert result["type"] == data_entry_flow.FlowResultType.FORM
     assert result["step_id"] == "user"
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], user_input=MOCK_CONFIG
     )
 
-    assert result["type"] == data_entry_flow.RESULT_TYPE_FORM
+    assert result["type"] == data_entry_flow.FlowResultType.FORM
     assert result["errors"] == {"base": "auth"}
 
 
@@ -93,18 +96,23 @@ async def test_options_flow(hass):
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     # Verify that the first options step is a user form
-    assert result["type"] == data_entry_flow.RESULT_TYPE_FORM
+    assert result["type"] == data_entry_flow.FlowResultType.FORM
     assert result["step_id"] == "user"
 
     # Enter some fake data into the form
+    options = {
+        CONF_INCLUDE_SENSORS: False,
+        CONF_INDLUDE_PROXY: True,
+        CONF_INCLUDE_REDIR: False,
+        CONF_INCLUDE_STREAMS: False,
+        CONF_INCLUDE_DEAD: False,
+        CONF_INCLUDE_CERTS: False,
+        CONF_INCLUDE_ACCESS_LISTS: False,
+    }
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        user_input={platform: platform != SENSOR for platform in PLATFORMS},
+        result["flow_id"], user_input=options
     )
 
-    # Verify that the flow finishes
-    assert result["type"] == data_entry_flow.RESULT_TYPE_CREATE_ENTRY
-    assert result["title"] == "test_username"
-
-    # Verify that the options were updated
-    assert entry.options == {SENSOR: False, SWITCH: True}
+    # Verify that the flow finishes and the options were stored
+    assert result["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+    assert entry.options == options
