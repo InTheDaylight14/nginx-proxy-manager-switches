@@ -1,6 +1,9 @@
 """Sample API Client."""
+
 import logging
 import asyncio
+from collections.abc import Callable
+from datetime import timedelta
 import socket
 
 # from typing import Optional
@@ -18,20 +21,55 @@ _LOGGER: logging.Logger = logging.getLogger(__package__)
 HEADERS = {"Content-type": "application/json; charset=UTF-8"}
 
 
+class NpmSwitchesConnectionError(Exception):
+    """Connection or timeout error communicating with NPM."""
+
+
+class NpmSwitchesAuthError(Exception):
+    """Authentication error with NPM."""
+
+
+class NpmSwitchesTwoFactorRequiredError(NpmSwitchesAuthError):
+    """NPM requires 2FA verification."""
+
+    def __init__(
+        self,
+        challenge_token: str,
+        message: str = "Two-factor authentication required",
+    ) -> None:
+        """Store challenge token for second-step 2FA verification."""
+        super().__init__(message)
+        self.challenge_token = challenge_token
+
+
+class NpmSwitchesInvalidTwoFactorError(NpmSwitchesAuthError):
+    """2FA verification code was rejected."""
+
+
 class NpmSwitchesApiClient:
     """Handle api calls to NPM instance."""
 
     def __init__(
-        self, username: str, password: str, npm_url: str, session: aiohttp.ClientSession
+        self,
+        username: str,
+        password: str,
+        npm_url: str,
+        session: aiohttp.ClientSession,
+        token: str | None = None,
+        token_expires: str | None = None,
+        on_token_update: Callable[[str, str], None] | None = None,
     ) -> None:
         """NPM API Client."""
         self._username = username
         self._password = password
         self._session = session
         self._npm_url = npm_url
-        self._token = None
-        self._token_expires = dt.utcnow()
-        self._headers = None
+        self._on_token_update = on_token_update
+        self._token = token
+        self._token_expires_iso = token_expires
+        parsed_expires = dt.parse_datetime(token_expires) if token_expires else None
+        self._token_expires = parsed_expires or dt.utcnow()
+        self._headers = {"Authorization": "Bearer " + token} if token else None
         self.proxy_hosts_data = None
         self.redir_hosts_data = None
         self.stream_hosts_data = None
@@ -84,7 +122,9 @@ class NpmSwitchesApiClient:
         if self._token is None:
             await self.async_get_new_token()
         url = self._npm_url + "/api/nginx/redirection-hosts"
-        redirection_hosts_list = await self.api_wrapper("get", url, headers=self._headers)
+        redirection_hosts_list = await self.api_wrapper(
+            "get", url, headers=self._headers
+        )
 
         self.redir_hosts_data = {}
         for redirection in redirection_hosts_list:
@@ -147,8 +187,29 @@ class NpmSwitchesApiClient:
         else:
             return None
 
+    @property
+    def token(self) -> str | None:
+        """Return the current JWT token."""
+        return self._token
+
+    @property
+    def token_expires_iso(self) -> str | None:
+        """Return the ISO expiration timestamp for the current JWT token."""
+        return self._token_expires_iso
+
+    def _set_token(self, token: str, expires_iso: str) -> None:
+        """Update stored token, expiration, headers, and notify listener."""
+        self._token = token
+        self._token_expires_iso = expires_iso
+        self._token_expires = dt.parse_datetime(expires_iso) or dt.utcnow()
+        self._headers = {
+            "Authorization": "Bearer " + self._token,
+        }
+        if self._on_token_update is not None:
+            self._on_token_update(token, expires_iso)
+
     async def async_get_new_token(self) -> None:
-        """Get a new token."""
+        """Get a new token, raising NpmSwitchesTwoFactorRequiredError if 2FA is enabled."""
         url = self._npm_url + "/api/tokens"
         response = await self.api_wrapper(
             "token",
@@ -159,22 +220,77 @@ class NpmSwitchesApiClient:
             },
         )
 
-        self._token = response["token"]
-        self._token_expires = dt.parse_datetime(response["expires"])
-        self._headers = {
-            "Authorization": "Bearer " + self._token,
-        }
+        if not isinstance(response, dict):
+            raise NpmSwitchesAuthError("Unexpected response from NPM /api/tokens")
+
+        if "error" in response:
+            message = response["error"].get("message", "Authentication failed")
+            raise NpmSwitchesAuthError(message)
+
+        if response.get("requires_2fa"):
+            challenge_token = response.get("challenge_token")
+            if not challenge_token:
+                raise NpmSwitchesAuthError(
+                    "NPM requested 2FA without a challenge token"
+                )
+            raise NpmSwitchesTwoFactorRequiredError(challenge_token)
+
+        if "token" not in response or "expires" not in response:
+            raise NpmSwitchesAuthError("NPM token response missing token or expires")
+
+        self._set_token(response["token"], response["expires"])
+
+    async def async_verify_2fa(self, challenge_token: str, code: str) -> None:
+        """Exchange a 2FA challenge token and 6-digit code for a full JWT."""
+        tfa_url = self._npm_url + "/api/tokens/2fa"
+        response = await self.api_wrapper(
+            "token",
+            tfa_url,
+            data={
+                "challenge_token": challenge_token,
+                "code": code.strip(),
+            },
+        )
+        if not isinstance(response, dict):
+            raise NpmSwitchesInvalidTwoFactorError(
+                "Unexpected response from NPM /api/tokens/2fa"
+            )
+        if "error" in response or "token" not in response or "expires" not in response:
+            message = (
+                response["error"].get("message", "2FA verification failed")
+                if isinstance(response.get("error"), dict)
+                else "2FA verification failed"
+            )
+            raise NpmSwitchesInvalidTwoFactorError(message)
+
+        self._set_token(response["token"], response["expires"])
+
+    async def async_refresh_token(self) -> bool:
+        """Proactively refresh an active JWT via GET /api/tokens without 2FA."""
+        if not self._token or not self._headers:
+            return False
+        url = self._npm_url + "/api/tokens"
+        response = await self.api_wrapper("token_refresh", url, headers=self._headers)
+        if isinstance(response, dict) and "token" in response and "expires" in response:
+            self._set_token(response["token"], response["expires"])
+            return True
+        return False
 
     async def async_check_token_expiration(self) -> None:
-        """Check if token expired."""
+        """Check if token expired or is nearing expiration."""
         utcnow = dt.utcnow()
 
-        if utcnow > self._token_expires:
-            await self.async_get_new_token()
+        if self._token is not None and utcnow < self._token_expires:
+            if utcnow >= self._token_expires - timedelta(hours=12):
+                if not await self.async_refresh_token():
+                    await self.async_get_new_token()
+            return
+
+        await self.async_get_new_token()
 
     async def enable_host(self, host_id: str, host_type: str) -> None:
         """Enable the passed host
-           Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
+        Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
         url = self._npm_url + "/api/nginx/" + host_type + "/" + host_id + "/enable"
         response = await self.api_wrapper("post", url, headers=self._headers)
 
@@ -197,8 +313,8 @@ class NpmSwitchesApiClient:
 
     async def disable_host(self, host_id: str, host_type: str) -> None:
         """Disable the passed host.
-           Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
-        url = self._npm_url + "/api/nginx/" +host_type+ "/" + host_id + "/disable"
+        Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
+        url = self._npm_url + "/api/nginx/" + host_type + "/" + host_id + "/disable"
 
         response = await self.api_wrapper("post", url, headers=self._headers)
         if response is True:
@@ -220,7 +336,7 @@ class NpmSwitchesApiClient:
 
     def is_host_enabled(self, host_id: str, host_type: str) -> bool:
         """Return True if the proxy is enabled.
-            Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
+        Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
         if host_type == "proxy-hosts":
             if self.proxy_hosts_data[host_id]["enabled"] == 1:
                 return True
@@ -264,11 +380,13 @@ class NpmSwitchesApiClient:
 
     async def renew_certificate(self, certificate_id: int) -> None:
         """Renew the passed certificate"""
-        url = self._npm_url + "/api/nginx/certificates/" + str(certificate_id) + "/renew"
+        url = (
+            self._npm_url + "/api/nginx/certificates/" + str(certificate_id) + "/renew"
+        )
         response = await self.api_wrapper("post", url, headers=self._headers)
 
         if response is True:
-           await self.get_certificates()
+            await self.get_certificates()
         elif "error" in response.keys():
             _LOGGER.error(
                 "Error renewing certificate. Error message: '%s'",
@@ -300,9 +418,13 @@ class NpmSwitchesApiClient:
             return None
         return self.access_lists_data.get(str(access_list_id))
 
-    async def set_proxy_host_access_list(self, host_id: str, access_list_id: int) -> dict | None:
+    async def set_proxy_host_access_list(
+        self, host_id: str, access_list_id: int
+    ) -> dict | None:
         """Set access list for a proxy host."""
-        host = self.proxy_hosts_data.get(str(host_id)) if self.proxy_hosts_data else None
+        host = (
+            self.proxy_hosts_data.get(str(host_id)) if self.proxy_hosts_data else None
+        )
         if not host:
             host = await self.get_host(str(host_id), "proxy-hosts")
         if not host:
@@ -333,7 +455,9 @@ class NpmSwitchesApiClient:
         payload["access_list_id"] = int(access_list_id)
 
         url = f"{self._npm_url}/api/nginx/proxy-hosts/{host_id}"
-        response = await self.api_wrapper("put", url, data=payload, headers=self._headers)
+        response = await self.api_wrapper(
+            "put", url, data=payload, headers=self._headers
+        )
 
         if response and isinstance(response, dict) and "id" in response:
             if self.proxy_hosts_data is not None:
@@ -366,28 +490,50 @@ class NpmSwitchesApiClient:
         self, method: str, url: str, data: dict = None, headers: dict = None
     ) -> dict:
         """Get information from the API."""
-        if method != "token":
+        if method not in ("token", "token_refresh"):
             await self.async_check_token_expiration()
+            headers = self._headers
 
         try:
             async with async_timeout.timeout(TIMEOUT):
-                if method == "get":
+                if method in ("get", "token_refresh"):
                     response = await self._session.get(url, headers=headers)
+                    if method != "token_refresh" and response.status == 401:
+                        self._token = None
+                        self._headers = None
+                        raise NpmSwitchesAuthError("NPM rejected token (HTTP 401)")
                     return await response.json()
 
                 elif method == "put":
                     response = await self._session.put(url, headers=headers, json=data)
+                    if response.status == 401:
+                        self._token = None
+                        self._headers = None
+                        raise NpmSwitchesAuthError("NPM rejected token (HTTP 401)")
                     try:
                         return await response.json()
                     except Exception:
                         return response.status == 200
 
                 elif method == "patch":
-                    await self._session.patch(url, headers=headers, json=data)
+                    response = await self._session.patch(
+                        url, headers=headers, json=data
+                    )
+                    if response.status == 401:
+                        self._token = None
+                        self._headers = None
+                        raise NpmSwitchesAuthError("NPM rejected token (HTTP 401)")
 
                 elif method == "post" or method == "token":
                     response = await self._session.post(url, headers=headers, json=data)
+                    if method != "token" and response.status == 401:
+                        self._token = None
+                        self._headers = None
+                        raise NpmSwitchesAuthError("NPM rejected token (HTTP 401)")
                     return await response.json()
+
+        except NpmSwitchesAuthError:
+            raise
 
         except asyncio.TimeoutError as exception:
             _LOGGER.error(
@@ -395,6 +541,8 @@ class NpmSwitchesApiClient:
                 url,
                 exception,
             )
+            if method == "token":
+                raise NpmSwitchesConnectionError(str(exception)) from exception
 
         except (KeyError, TypeError) as exception:
             _LOGGER.error(
@@ -408,5 +556,7 @@ class NpmSwitchesApiClient:
                 url,
                 exception,
             )
+            if method == "token":
+                raise NpmSwitchesConnectionError(str(exception)) from exception
         except Exception as exception:  # pylint: disable=broad-except
             _LOGGER.error("Something really wrong happened! - %s", exception)
