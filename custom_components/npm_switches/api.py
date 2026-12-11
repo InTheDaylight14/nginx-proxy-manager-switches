@@ -6,7 +6,6 @@ import socket
 # from typing import Optional
 # from datetime import datetime
 import aiohttp
-import async_timeout
 
 from homeassistant.util import dt
 
@@ -370,7 +369,7 @@ class NpmSwitchesApiClient:
             await self.async_check_token_expiration()
 
         try:
-            async with async_timeout.timeout(TIMEOUT):
+            async with asyncio.timeout(TIMEOUT):
                 if method == "get":
                     response = await self._session.get(url, headers=headers)
                     return await response.json()
