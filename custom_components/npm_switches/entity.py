@@ -2,7 +2,19 @@
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import DOMAIN
+from .const import DOMAIN, CONF_NPM_URL
+
+DEVICE_NAME = "NPM"
+
+
+def host_unique_id(entry_id, host_type, host_id, suffix=None):
+    """Build a stable unique id from the NPM host type and id.
+
+    NPM ids are unique per host type, so (entry, type, id) never collides and
+    does not change when a domain name, port or stream URL is edited.
+    """
+    unique_id = f"{entry_id}_{host_type}_{host_id}"
+    return f"{unique_id}_{suffix}" if suffix else unique_id
 
 
 class NpmSwitchesEntity(CoordinatorEntity):
@@ -13,7 +25,7 @@ class NpmSwitchesEntity(CoordinatorEntity):
     def __init__(self, coordinator, config_entry):
         super().__init__(coordinator)
         self.host = None
-        self.name = None
+        self._attr_name = None
         self.entity_id = None
         self.config_entry = config_entry
         self.host_id = None
@@ -21,5 +33,7 @@ class NpmSwitchesEntity(CoordinatorEntity):
         self._attr_unique_id = None
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self.config_entry.entry_id)},
-            name=self.config_entry.title,
+            name=DEVICE_NAME,
+            manufacturer="Nginx Proxy Manager",
+            configuration_url=self.config_entry.data.get(CONF_NPM_URL),
         )

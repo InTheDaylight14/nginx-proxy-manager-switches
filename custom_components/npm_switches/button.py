@@ -2,7 +2,6 @@
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.util import slugify
 
 from .const import DOMAIN, CONF_INCLUDE_CERTS, DEFAULT_INCLUDE_CERTS
 from .entity import NpmSwitchesEntity
@@ -39,8 +38,7 @@ class NpmSwitchesCertificateRenewButton(NpmSwitchesEntity, ButtonEntity):
         """Initialize cert renew button."""
         super().__init__(coordinator, entry)
         self.cert_id = str(certificate["id"])
-        self.name = "Renew Certificate " + certificate["domain_names"][0]
-        self.entity_id = "button."+slugify(f"{entry.title}")+"_renew_cert_"+str(self.cert_id)
+        self._attr_name = "Renew Certificate " + certificate["domain_names"][0]
         self._attr_unique_id = f"{entry.entry_id} {"_renew_cert_"} {self.cert_id}"
         self._attr_icon = "mdi:refresh"
 

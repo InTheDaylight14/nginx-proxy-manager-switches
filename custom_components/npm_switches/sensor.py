@@ -4,7 +4,7 @@ from typing import Optional
 
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.util import slugify, dt
+from homeassistant.util import dt
 
 from .const import (
     DOMAIN,
@@ -91,8 +91,7 @@ class NpmSwitchesProxySensor(NpmSwitchesEntity, SensorEntity):
         super().__init__(coordinator, entry)
         self.host_id = name
         self.sensor_name = self.host_id
-        self.name = "Proxy Hosts " + self.sensor_name.capitalize()
-        self.entity_id = "sensor."+slugify(f"{entry.title} {self.name}")
+        self._attr_name = "Proxy Hosts " + self.sensor_name.capitalize()
         self._attr_unique_id = f"{entry.entry_id} {self.name}"
 
     @property
@@ -120,8 +119,7 @@ class NpmSwitchesRedirSensor(NpmSwitchesEntity, SensorEntity):
         super().__init__(coordinator, entry)
         self.host_id = name
         self.sensor_name = self.host_id
-        self.name = "Redirection Hosts " + self.sensor_name.capitalize()
-        self.entity_id = "sensor." + slugify(f"{entry.title} {self.name}")
+        self._attr_name = "Redirection Hosts " + self.sensor_name.capitalize()
         self._attr_unique_id = f"{entry.entry_id} {self.name}"
 
     @property
@@ -149,8 +147,7 @@ class NpmSwitchesStreamSensor(NpmSwitchesEntity, SensorEntity):
         super().__init__(coordinator, entry)
         self.host_id = name
         self.sensor_name = self.host_id
-        self.name = "Stream Hosts " + self.sensor_name.capitalize()
-        self.entity_id = "sensor."+slugify(f"{entry.title} {self.name}")
+        self._attr_name = "Stream Hosts " + self.sensor_name.capitalize()
         self._attr_unique_id = f"{entry.entry_id} {self.name}"
 
     @property
@@ -178,8 +175,7 @@ class NpmSwitchesDeadSensor(NpmSwitchesEntity, SensorEntity):
         super().__init__(coordinator, entry)
         self.host_id = name
         self.sensor_name = self.host_id
-        self.name = "404 Hosts " + self.sensor_name.capitalize()
-        self.entity_id = "sensor."+slugify(f"{entry.title} {self.name}")
+        self._attr_name = "404 Hosts " + self.sensor_name.capitalize()
         self._attr_unique_id = f"{entry.entry_id} {self.name}"
 
     @property
@@ -206,8 +202,7 @@ class NpmSwitchesCertSensor(NpmSwitchesEntity, SensorEntity):
         """Initialize Cert expire sensor entity."""
         super().__init__(coordinator, entry)
         self.cert_id = str(certificate["id"])
-        self.name = "Certificate " + certificate["domain_names"][0]
-        self.entity_id = "sensor."+slugify(f"{entry.title}")+"_cert_"+str(self.cert_id)
+        self._attr_name = "Certificate " + certificate["domain_names"][0]
         self._attr_unique_id = f"{entry.entry_id} {"_cert_"} {self.cert_id}"
         self._attr_device_class = SensorDeviceClass.TIMESTAMP
         self._expires_on: Optional[datetime] = None

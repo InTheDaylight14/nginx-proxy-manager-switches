@@ -1,7 +1,6 @@
 """Switch platform for npm_switches."""
 import logging
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.util import slugify
 
 # from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
@@ -17,7 +16,7 @@ from .const import (
     DEFAULT_INCLUDE_STREAMS,
     DEFAULT_INCLUDE_DEAD,
 )
-from .entity import NpmSwitchesEntity
+from .entity import NpmSwitchesEntity, host_unique_id
 from . import NpmSwitchesUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -79,11 +78,10 @@ class NpmProxyBinarySwitch(NpmSwitchesEntity, SwitchEntity):
         """Initialize proxy switch entity."""
         super().__init__(coordinator, entry)
         self.host = host
-        self.name = "Proxy " + self.host["domain_names"][0].replace(".", " ").capitalize()
-        self.entity_id = "switch."+slugify(f"{entry.title} {self.name}")
-        self._attr_unique_id = f"{entry.entry_id} {self.name}"
+        self._attr_name = "Proxy " + self.host["domain_names"][0].replace(".", " ").capitalize()
         self.host_id = str(host["id"])
         self.host_type = "proxy-hosts"
+        self._attr_unique_id = host_unique_id(entry.entry_id, self.host_type, self.host_id)
 
     async def async_turn_on(self, **kwargs):  # pylint: disable=unused-argument
         """Turn on the switch."""
@@ -135,11 +133,10 @@ class NpmRedirBinarySwitch(NpmSwitchesEntity, SwitchEntity):
         """Initialize redir switch entity."""
         super().__init__(coordinator, entry)
         self.host = host
-        self.name = "Redirect " + self.host["domain_names"][0].replace(".", " ").capitalize()
-        self.entity_id = "switch."+slugify(f"{entry.title} {self.name}")
-        self._attr_unique_id = f"{entry.entry_id} {self.name}"
+        self._attr_name = "Redirect " + self.host["domain_names"][0].replace(".", " ").capitalize()
         self.host_type = "redirection-hosts"
         self.host_id = str(host["id"])
+        self._attr_unique_id = host_unique_id(entry.entry_id, self.host_type, self.host_id)
 
     async def async_turn_on(self, **kwargs):  # pylint: disable=unused-argument
         """Turn on the switch."""
@@ -186,11 +183,10 @@ class NpmStreamBinarySwitch(NpmSwitchesEntity, SwitchEntity):
         """Initialize steam switch entity."""
         super().__init__(coordinator, entry)
         self.host = host
-        self.name = "Stream " + str(self.host["incoming_port"])
-        self.entity_id = "switch."+slugify(f"{entry.title} {self.name}")
-        self._attr_unique_id = f"{entry.entry_id} {self.name}"
+        self._attr_name = "Stream " + str(self.host["incoming_port"])
         self.host_type = "streams"
         self.host_id = str(host["id"])
+        self._attr_unique_id = host_unique_id(entry.entry_id, self.host_type, self.host_id)
 
     async def async_turn_on(self, **kwargs):  # pylint: disable=unused-argument
         """Turn on the switch."""
@@ -238,11 +234,10 @@ class NpmDeadBinarySwitch(NpmSwitchesEntity, SwitchEntity):
         """Initialize redir switch entity."""
         super().__init__(coordinator, entry)
         self.host = host
-        self.name = "404 " + self.host["domain_names"][0].replace(".", " ").capitalize()
-        self.entity_id = "switch."+slugify(f"{entry.title} {self.name}")
-        self._attr_unique_id = f"{entry.entry_id} {self.name}"
+        self._attr_name = "404 " + self.host["domain_names"][0].replace(".", " ").capitalize()
         self.host_type = "dead-hosts"
         self.host_id = str(host["id"])
+        self._attr_unique_id = host_unique_id(entry.entry_id, self.host_type, self.host_id)
 
     async def async_turn_on(self, **kwargs):  # pylint: disable=unused-argument
         """Turn on the switch."""
