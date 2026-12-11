@@ -10,7 +10,6 @@ import socket
 # from typing import Optional
 # from datetime import datetime
 import aiohttp
-import async_timeout
 
 from homeassistant.util import dt
 
@@ -541,7 +540,7 @@ class NpmSwitchesApiClient:
             headers = self._headers
 
         try:
-            async with async_timeout.timeout(TIMEOUT):
+            async with asyncio.timeout(TIMEOUT):
                 if method in ("get", "token_refresh"):
                     response = await self._session.get(url, headers=headers)
                     if method != "token_refresh" and response.status == 401:
