@@ -21,7 +21,7 @@
                 "title": "Tofaktorautentisering",
                 "description": "Skriv inn den 6-sifrede koden fra autentiseringsappen din eller en 8-tegns reservekode.",
                 "data": {
-                    "code": "Bekreftelseskode"
+                    "code": "Tofaktorkode"
                 },
                 "data_description": {
                     "code": "6-sifret kode fra autentiseringsappen eller en reservekode."

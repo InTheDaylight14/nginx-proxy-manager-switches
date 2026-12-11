@@ -21,7 +21,7 @@
                 "title": "Two-Factor Authentication",
                 "description": "Enter the 6-digit code from your authenticator app or an 8-character backup code.",
                 "data": {
-                    "code": "Verification code"
+                    "code": "Two-factor code"
                 },
                 "data_description": {
                     "code": "6-digit code from your authenticator app or a backup code."
