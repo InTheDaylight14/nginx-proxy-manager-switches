@@ -14,6 +14,9 @@ import aiohttp
 from homeassistant.util import dt
 
 TIMEOUT = 10
+# NPM briefly answers 502/503/504 (HTML) while its backend or nginx reloads.
+TRANSIENT_STATUSES = (502, 503, 504)
+TRANSIENT_RETRY_DELAY = 1
 
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
@@ -128,15 +131,27 @@ class NpmSwitchesApiClient:
     #     url = "https://jsonplaceholder.typicode.com/posts/1"
     #     await self.api_wrapper("patch", url, data={"title": value}, headers=HEADERS)
 
-    async def get_proxy_hosts(self) -> list():
-        """Get a list of proxy-hosts."""
-        self.num_proxy_enabled = 0
-        self.num_proxy_disabled = 0
+    async def _get_list(self, path: str, allow_error_dict: bool = False):
+        """GET an NPM list endpoint, raising if the response isn't usable.
 
+        Callers replace their cached data only after this returns, so a failed
+        poll never wipes what was last known.
+        """
         if self._token is None:
             await self.async_get_new_token()
-        url = self._npm_url + "/api/nginx/proxy-hosts"
-        proxy_hosts_list = await self.api_wrapper("get", url, headers=self._headers)
+        url = f"{self._npm_url}/api/nginx/{path}"
+        response = await self.api_wrapper("get", url, headers=self._headers)
+        if isinstance(response, list) or (
+            allow_error_dict and isinstance(response, dict)
+        ):
+            return response
+        raise NpmSwitchesConnectionError(f"Unexpected response from {url}")
+
+    async def get_proxy_hosts(self) -> list():
+        """Get a list of proxy-hosts."""
+        proxy_hosts_list = await self._get_list("proxy-hosts")
+        self.num_proxy_enabled = 0
+        self.num_proxy_disabled = 0
         self.proxy_hosts_data = {}
         for proxy in proxy_hosts_list:
             self.proxy_hosts_data[str(proxy["id"])] = proxy
@@ -149,15 +164,9 @@ class NpmSwitchesApiClient:
 
     async def get_redirection_hosts(self) -> list():
         """Get a list of redirection hosts."""
+        redirection_hosts_list = await self._get_list("redirection-hosts")
         self.num_redir_enabled = 0
         self.num_redir_disabled = 0
-
-        if self._token is None:
-            await self.async_get_new_token()
-        url = self._npm_url + "/api/nginx/redirection-hosts"
-        redirection_hosts_list = await self.api_wrapper(
-            "get", url, headers=self._headers
-        )
 
         self.redir_hosts_data = {}
         for redirection in redirection_hosts_list:
@@ -170,13 +179,9 @@ class NpmSwitchesApiClient:
 
     async def get_stream_hosts(self) -> list():
         """Get a list of stream hosts."""
+        stream_hosts_list = await self._get_list("streams")
         self.num_stream_enabled = 0
         self.num_stream_disabled = 0
-
-        if self._token is None:
-            await self.async_get_new_token()
-        url = self._npm_url + "/api/nginx/streams"
-        stream_hosts_list = await self.api_wrapper("get", url, headers=self._headers)
 
         self.stream_hosts_data = {}
         for stream in stream_hosts_list:
@@ -189,13 +194,9 @@ class NpmSwitchesApiClient:
 
     async def get_dead_hosts(self) -> list():
         """Get a list of stream hosts."""
+        dead_hosts_list = await self._get_list("dead-hosts")
         self.num_dead_enabled = 0
         self.num_dead_disabled = 0
-
-        if self._token is None:
-            await self.async_get_new_token()
-        url = self._npm_url + "/api/nginx/dead-hosts"
-        dead_hosts_list = await self.api_wrapper("get", url, headers=self._headers)
 
         self.dead_hosts_data = {}
         for dead in dead_hosts_list:
@@ -400,11 +401,7 @@ class NpmSwitchesApiClient:
 
     async def get_certificates(self) -> list():
         """Get a list of cirtificates."""
-
-        if self._token is None:
-            await self.async_get_new_token()
-        url = self._npm_url + "/api/nginx/certificates"
-        certificate_list = await self.api_wrapper("get", url, headers=self._headers)
+        certificate_list = await self._get_list("certificates")
 
         self.certificates_data = {}
         for cert in certificate_list:
@@ -434,10 +431,7 @@ class NpmSwitchesApiClient:
 
     async def get_access_lists(self) -> dict:
         """Get a list of access-lists."""
-        if self._token is None:
-            await self.async_get_new_token()
-        url = self._npm_url + "/api/nginx/access-lists"
-        access_lists_list = await self.api_wrapper("get", url, headers=self._headers)
+        access_lists_list = await self._get_list("access-lists", allow_error_dict=True)
 
         self.access_lists_data = {}
         if isinstance(access_lists_list, list):
@@ -543,6 +537,18 @@ class NpmSwitchesApiClient:
             async with asyncio.timeout(TIMEOUT):
                 if method in ("get", "token_refresh"):
                     response = await self._session.get(url, headers=headers)
+                    if method == "get" and response.status in TRANSIENT_STATUSES:
+                        _LOGGER.debug(
+                            "NPM returned HTTP %s for %s, retrying once",
+                            response.status,
+                            url,
+                        )
+                        await asyncio.sleep(TRANSIENT_RETRY_DELAY)
+                        response = await self._session.get(url, headers=headers)
+                        if response.status in TRANSIENT_STATUSES:
+                            raise NpmSwitchesConnectionError(
+                                f"NPM returned HTTP {response.status} for {url}"
+                            )
                     if method != "token_refresh" and response.status == 401:
                         raise _TokenRejected()
                     return await response.json()
@@ -569,7 +575,7 @@ class NpmSwitchesApiClient:
                         raise _TokenRejected()
                     return await response.json()
 
-        except NpmSwitchesAuthError:
+        except (NpmSwitchesAuthError, NpmSwitchesConnectionError):
             raise
 
         except _TokenRejected:
