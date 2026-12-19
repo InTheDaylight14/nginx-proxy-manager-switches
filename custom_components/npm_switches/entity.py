@@ -17,6 +17,20 @@ def host_unique_id(entry_id, host_type, host_id, suffix=None):
     return f"{unique_id}_{suffix}" if suffix else unique_id
 
 
+def certificate_label(certificate):
+    """Name a certificate by its first domain, noting any others.
+
+    ``example.com`` for one domain, ``example.com (+2 more)`` for several, and
+    ``<id>`` when NPM reports no domains at all.
+    """
+    domains = certificate.get("domain_names") or []
+    if not domains:
+        return str(certificate.get("id"))
+    if len(domains) == 1:
+        return domains[0]
+    return f"{domains[0]} (+{len(domains) - 1} more)"
+
+
 class NpmSwitchesEntity(CoordinatorEntity):
     """Init NPM user device."""
 

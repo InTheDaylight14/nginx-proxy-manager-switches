@@ -4,7 +4,7 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 
 from .const import DOMAIN, CONF_INCLUDE_CERTS, DEFAULT_INCLUDE_CERTS
-from .entity import NpmSwitchesEntity
+from .entity import NpmSwitchesEntity, certificate_label
 from . import NpmSwitchesUpdateCoordinator
 
 
@@ -38,9 +38,19 @@ class NpmSwitchesCertificateRenewButton(NpmSwitchesEntity, ButtonEntity):
         """Initialize cert renew button."""
         super().__init__(coordinator, entry)
         self.cert_id = str(certificate["id"])
-        self._attr_name = "Renew Certificate " + certificate["domain_names"][0]
+        self._attr_name = "Renew Certificate " + certificate_label(certificate)
         self._attr_unique_id = f"{entry.entry_id} {"_renew_cert_"} {self.cert_id}"
         self._attr_icon = "mdi:refresh"
+
+    @property
+    def extra_state_attributes(self):
+        """Return the certificate details this button renews."""
+        certificate = self.coordinator.api.get_certificate(self.cert_id)
+        return {
+            "id": certificate["id"],
+            "provider": certificate["provider"],
+            "domain_names": certificate["domain_names"],
+        }
 
     async def async_press(self) -> None:
         """Handle the button press."""
