@@ -156,7 +156,7 @@ class NpmSwitchesUpdateCoordinator(DataUpdateCoordinator):
             except NpmSwitchesAuthError as exception:
                 raise ConfigEntryAuthFailed(str(exception)) from exception
             except Exception as exception:
-                raise UpdateFailed() from exception
+                raise UpdateFailed(f"Error communicating with NPM: {exception}") from exception
 
         if include_redir:
             try:
@@ -164,7 +164,7 @@ class NpmSwitchesUpdateCoordinator(DataUpdateCoordinator):
             except NpmSwitchesAuthError as exception:
                 raise ConfigEntryAuthFailed(str(exception)) from exception
             except Exception as exception:
-                raise UpdateFailed() from exception
+                raise UpdateFailed(f"Error communicating with NPM: {exception}") from exception
 
         if include_streams:
             try:
@@ -172,7 +172,7 @@ class NpmSwitchesUpdateCoordinator(DataUpdateCoordinator):
             except NpmSwitchesAuthError as exception:
                 raise ConfigEntryAuthFailed(str(exception)) from exception
             except Exception as exception:
-                raise UpdateFailed() from exception
+                raise UpdateFailed(f"Error communicating with NPM: {exception}") from exception
 
         if include_dead:
             try:
@@ -180,7 +180,7 @@ class NpmSwitchesUpdateCoordinator(DataUpdateCoordinator):
             except NpmSwitchesAuthError as exception:
                 raise ConfigEntryAuthFailed(str(exception)) from exception
             except Exception as exception:
-                raise UpdateFailed() from exception
+                raise UpdateFailed(f"Error communicating with NPM: {exception}") from exception
 
         if include_certs:
             try:
@@ -188,7 +188,7 @@ class NpmSwitchesUpdateCoordinator(DataUpdateCoordinator):
             except NpmSwitchesAuthError as exception:
                 raise ConfigEntryAuthFailed(str(exception)) from exception
             except Exception as exception:
-                raise UpdateFailed() from exception
+                raise UpdateFailed(f"Error communicating with NPM: {exception}") from exception
 
         if include_access_lists:
             try:
@@ -196,7 +196,7 @@ class NpmSwitchesUpdateCoordinator(DataUpdateCoordinator):
             except NpmSwitchesAuthError as exception:
                 raise ConfigEntryAuthFailed(str(exception)) from exception
             except Exception as exception:
-                raise UpdateFailed() from exception
+                raise UpdateFailed(f"Error communicating with NPM: {exception}") from exception
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
