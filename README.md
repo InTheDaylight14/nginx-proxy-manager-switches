@@ -46,11 +46,6 @@ This integration provides the following entities:
 - Select:
     - Access List selection for each proxy host
 
-Features to be developed:
-- Truly unique Unique IDs
-- Reconfiguration of an entry should the NPM url or login info change
-- Better error messages on failed configuration, improved via #29
-
 If you want to contribute to this please read the [Contribution guidelines](CONTRIBUTING.md)
 
 _Component built with [integration_blueprint][integration_blueprint]._
