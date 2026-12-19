@@ -34,6 +34,15 @@
                     "username": "Identifiant",
                     "password": "Mot de Passe"
                 }
+            },
+            "reconfigure": {
+                "title": "Reconfigurer Nginx Proxy Manager",
+                "description": "Modifiez l'URL ou les identifiants de cette instance. Laissez le mot de passe vide pour conserver l'actuel. Vos entités sont conservées.",
+                "data": {
+                    "npm_url": "URL de NPM avec le port de l'interface, ex. http://ip:port",
+                    "username": "Identifiant",
+                    "password": "Mot de Passe (laisser vide pour conserver)"
+                }
             }
         },
         "error": {
@@ -44,7 +53,8 @@
         "abort": {
             "already_configured": "Cette instance Nginx Proxy Manager est déjà configurée.",
             "single_instance_allowed": "Une seule instance est autorisée.",
-            "reauth_successful": "La ré-authentification a réussi."
+            "reauth_successful": "La ré-authentification a réussi.",
+            "reconfigure_successful": "La reconfiguration a réussi."
         }
     },
     "options": {

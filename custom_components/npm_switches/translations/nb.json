@@ -34,6 +34,15 @@
                     "username": "Brukernavn",
                     "password": "Passord"
                 }
+            },
+            "reconfigure": {
+                "title": "Konfigurer Nginx Proxy Manager på nytt",
+                "description": "Oppdater URL eller innloggingsinformasjon for denne forekomsten. La passordet stå tomt for å beholde det nåværende. Enhetene dine beholdes.",
+                "data": {
+                    "npm_url": "NPM-URL med port for brukergrensesnittet, f.eks. http://ip:port",
+                    "username": "Brukernavn",
+                    "password": "Passord (la stå tomt for å beholde)"
+                }
             }
         },
         "error": {
@@ -44,7 +53,8 @@
         "abort": {
             "already_configured": "Denne Nginx Proxy Manager-forekomsten er allerede konfigurert.",
             "single_instance_allowed": "Denne integrasjonen kan kun konfigureres en gang.",
-            "reauth_successful": "Ny autentisering var vellykket."
+            "reauth_successful": "Ny autentisering var vellykket.",
+            "reconfigure_successful": "Rekonfigurering var vellykket."
         }
     },
     "options": {

@@ -56,6 +56,7 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self._user_input = None
         self._challenge_token = None
         self._reauth_entry = None
+        self._reconfigure_entry = None
 
     async def async_step_user(self, user_input=None):
         """Handle a flow initialized by the user."""
@@ -130,6 +131,8 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
                         self._reauth_entry.entry_id
                     )
                     return self.async_abort(reason="reauth_successful")
+                if self._reconfigure_entry is not None:
+                    return await self._async_finish_reconfigure(data)
                 return self.async_create_entry(title=self.clean_npm_url, data=data)
 
         return self.async_show_form(
@@ -210,6 +213,88 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
             ),
             errors=self._errors,
         )
+
+    async def async_step_reconfigure(self, user_input=None):
+        """Let the user change the NPM URL, username or password.
+
+        The entry (and so every unique id and entity) is kept; only its data
+        and title are updated, then the entry is reloaded.
+        """
+        self._errors = {}
+        self._reconfigure_entry = self.hass.config_entries.async_get_entry(
+            self.context["entry_id"]
+        )
+        entry = self._reconfigure_entry
+
+        if user_input is not None:
+            npm_url = user_input[CONF_NPM_URL].strip().rstrip("/")
+            scheme_end = npm_url.find("://") + 3
+            self.clean_npm_url = npm_url[scheme_end:]
+
+            other_entry = self._async_entry_for_username(self.clean_npm_url)
+            if other_entry is not None and other_entry.entry_id != entry.entry_id:
+                return self.async_abort(reason="already_configured")
+
+            # A blank password keeps the stored one.
+            merged_data = {
+                **entry.data,
+                CONF_NPM_URL: npm_url,
+                CONF_USERNAME: user_input[CONF_USERNAME],
+                CONF_PASSWORD: user_input.get(CONF_PASSWORD)
+                or entry.data.get(CONF_PASSWORD),
+                "clean_npm_url": slugify(self.clean_npm_url),
+            }
+            client = NpmSwitchesApiClient(
+                merged_data[CONF_USERNAME],
+                merged_data[CONF_PASSWORD],
+                merged_data[CONF_NPM_URL],
+                async_create_clientsession(self.hass),
+            )
+            try:
+                await client.async_get_new_token()
+            except NpmSwitchesTwoFactorRequiredError as err:
+                self._user_input = merged_data
+                self._challenge_token = err.challenge_token
+                return await self.async_step_tfa()
+            except NpmSwitchesConnectionError:
+                self._errors["base"] = "cannot_connect"
+            except Exception:  # pylint: disable=broad-except
+                self._errors["base"] = "auth"
+            else:
+                merged_data[CONF_TOKEN] = client.token
+                merged_data[CONF_TOKEN_EXPIRES] = client.token_expires_iso
+                return await self._async_finish_reconfigure(merged_data)
+
+        defaults = user_input or entry.data
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_NPM_URL, default=defaults.get(CONF_NPM_URL, DEFAULT_NPM_URL)
+                    ): str,
+                    vol.Required(
+                        CONF_USERNAME,
+                        default=defaults.get(CONF_USERNAME, DEFAULT_USERNAME),
+                    ): str,
+                    vol.Optional(CONF_PASSWORD): selector.TextSelector(
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
+                    ),
+                }
+            ),
+            errors=self._errors,
+        )
+
+    async def _async_finish_reconfigure(self, data):
+        """Store the new connection details and reload the entry."""
+        entry = self._reconfigure_entry
+        self.hass.config_entries.async_update_entry(
+            entry, title=self.clean_npm_url, data=data
+        )
+        await self.hass.config_entries.async_reload(entry.entry_id)
+        return self.async_abort(reason="reconfigure_successful")
 
     @staticmethod
     @callback
