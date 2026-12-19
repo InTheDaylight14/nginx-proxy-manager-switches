@@ -21,7 +21,7 @@ from .const import (
     DEFAULT_INCLUDE_SENSORS,
     DEFAULT_INCLUDE_CERTS,
 )
-from .entity import NpmSwitchesEntity
+from .entity import NpmSwitchesEntity, certificate_label
 from . import NpmSwitchesUpdateCoordinator
 
 
@@ -202,7 +202,7 @@ class NpmSwitchesCertSensor(NpmSwitchesEntity, SensorEntity):
         """Initialize Cert expire sensor entity."""
         super().__init__(coordinator, entry)
         self.cert_id = str(certificate["id"])
-        self._attr_name = "Certificate " + certificate["domain_names"][0]
+        self._attr_name = "Certificate " + certificate_label(certificate)
         self._attr_unique_id = f"{entry.entry_id} {"_cert_"} {self.cert_id}"
         self._attr_device_class = SensorDeviceClass.TIMESTAMP
         self._expires_on: Optional[datetime] = None
