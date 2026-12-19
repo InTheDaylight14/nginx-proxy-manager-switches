@@ -2,7 +2,6 @@
 import logging
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.util import slugify
 
 from .const import (
     DOMAIN,
@@ -10,7 +9,7 @@ from .const import (
     DEFAULT_INCLUDE_ACCESS_LISTS,
     DEFAULT_ACCESS_LIST_NAME,
 )
-from .entity import NpmSwitchesEntity
+from .entity import NpmSwitchesEntity, host_unique_id
 from . import NpmSwitchesUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -52,9 +51,10 @@ class NpmProxyAccessListSelect(NpmSwitchesEntity, SelectEntity):
         super().__init__(coordinator, entry)
         self.host = host
         self.host_id = str(host["id"])
-        self.name = "Proxy " + self.host["domain_names"][0].replace(".", " ").capitalize() + " Access List"
-        self.entity_id = "select." + slugify(f"{entry.title} {self.name}")
-        self._attr_unique_id = f"{entry.entry_id} {self.name}"
+        self._attr_name = "Proxy " + self.host["domain_names"][0].replace(".", " ").capitalize() + " Access List"
+        self._attr_unique_id = host_unique_id(
+            entry.entry_id, "proxy-hosts", self.host_id, "access_list"
+        )
         self._attr_icon = "mdi:shield-lock"
 
     @property

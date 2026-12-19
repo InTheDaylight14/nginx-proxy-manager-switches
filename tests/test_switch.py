@@ -44,10 +44,10 @@ async def test_registry_entries(hass, aioclient_mock, bypass_new_token):
     entity_registry = er.async_get(hass)
 
     entry = entity_registry.async_get("switch.npm_proxy_my_domain_com")
-    assert entry.unique_id == entry_id + " Proxy My domain com"
+    assert entry.unique_id == f"{entry_id}_proxy-hosts_{MOCK_PROXY_HOSTS_LIST[0]['id']}"
 
     entry = entity_registry.async_get("switch.npm_proxy_other_domain_com")
-    assert entry.unique_id == entry_id + " Proxy Other domain com"
+    assert entry.unique_id == f"{entry_id}_proxy-hosts_{MOCK_PROXY_HOSTS_LIST[1]['id']}"
 
 
 async def test_switch_services(hass, aioclient_mock, bypass_new_token):
