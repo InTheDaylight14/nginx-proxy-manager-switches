@@ -34,6 +34,15 @@
                     "username": "Username",
                     "password": "Password"
                 }
+            },
+            "reconfigure": {
+                "title": "Reconfigure Nginx Proxy Manager",
+                "description": "Update the URL or credentials for this instance. Leave the password blank to keep the current one. Your entities are kept.",
+                "data": {
+                    "npm_url": "NPM URL including UI port number ex. http://ip:port",
+                    "username": "Username",
+                    "password": "Password (leave blank to keep)"
+                }
             }
         },
         "error": {
@@ -44,7 +53,8 @@
         "abort": {
             "already_configured": "This Nginx Proxy Manager instance is already configured.",
             "single_instance_allowed": "Only a single instance is allowed.",
-            "reauth_successful": "Re-authentication was successful."
+            "reauth_successful": "Re-authentication was successful.",
+            "reconfigure_successful": "Reconfiguration was successful."
         }
     },
     "options": {

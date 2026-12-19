@@ -15,6 +15,17 @@ _PKG_DIR = _ROOT / "custom_components" / "npm_switches"
 def _load_api_module():
     """Load custom_components.npm_switches.api with lightweight stubs if needed."""
     try:
+        # With Home Assistant installed, reuse the real module. Re-executing
+        # api.py would replace it in sys.modules and give later tests a second
+        # copy of its classes/exceptions that no longer match.
+        import homeassistant.util.dt  # noqa: F401
+        from custom_components.npm_switches import api as real_api
+
+        return real_api
+    except ImportError:
+        pass
+
+    try:
         import homeassistant.util.dt  # noqa: F401
     except ImportError:
         ha_mod = types.ModuleType("homeassistant")
