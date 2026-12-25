@@ -1,4 +1,5 @@
 """NPM Switches Entity class"""
+from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 
@@ -29,6 +30,28 @@ def certificate_label(certificate):
     if len(domains) == 1:
         return domains[0]
     return f"{domains[0]} (+{len(domains) - 1} more)"
+
+
+def async_add_new_entities(coordinator, entry, async_add_entities, get_items, factory):
+    """Add an entity for each NPM item, now and whenever a new one appears.
+
+    get_items returns the coordinator's current {id: item} dict. Ids already
+    handled are remembered, so an item that vanishes and returns is not added
+    twice; its existing entity just becomes available again.
+    """
+    known = set()
+
+    @callback
+    def _add_new():
+        items = get_items() or {}
+        new_ids = [item_id for item_id in items if item_id not in known]
+        if not new_ids:
+            return
+        known.update(new_ids)
+        async_add_entities([factory(items[item_id]) for item_id in new_ids])
+
+    _add_new()
+    entry.async_on_unload(coordinator.async_add_listener(_add_new))
 
 
 class NpmSwitchesEntity(CoordinatorEntity):

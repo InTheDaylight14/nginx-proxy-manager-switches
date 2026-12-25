@@ -222,5 +222,5 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if coordinator is not None and coordinator.options_snapshot == dict(entry.options):
         return
-    await async_unload_entry(hass, entry)
-    await async_setup_entry(hass, entry)
+    # Go through HA so the entry's on_unload callbacks (entity listeners) run.
+    await hass.config_entries.async_reload(entry.entry_id)

@@ -16,7 +16,7 @@ from .const import (
     DEFAULT_INCLUDE_STREAMS,
     DEFAULT_INCLUDE_DEAD,
 )
-from .entity import NpmSwitchesEntity, host_unique_id
+from .entity import NpmSwitchesEntity, async_add_new_entities, host_unique_id
 from . import NpmSwitchesUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,12 +25,7 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(hass, entry, async_add_entities):
     """Setup switch platform."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    api = hass.data[DOMAIN][entry.entry_id].api
-    proxy_hosts = await api.get_proxy_hosts()
-    redir_hosts = await api.get_redirection_hosts()
-    stream_hosts = await api.get_stream_hosts()
-    dead_hosts = await api.get_dead_hosts()
-    entities = []
+    api = coordinator.api
 
     include_proxy = entry.options.get(
         CONF_INDLUDE_PROXY,
@@ -49,21 +44,20 @@ async def async_setup_entry(hass, entry, async_add_entities):
         entry.data.get(CONF_INCLUDE_DEAD, DEFAULT_INCLUDE_DEAD),
     )
 
-    if include_proxy:
-        for proxy_host in proxy_hosts.values():
-            entities.append(NpmProxyBinarySwitch(coordinator, entry, proxy_host))
-    if include_redir:
-        for redir_host in redir_hosts.values():
-            entities.append(NpmRedirBinarySwitch(coordinator, entry, redir_host))
-    if include_streams:
-        for stream_host in stream_hosts.values():
-            entities.append(NpmStreamBinarySwitch(coordinator, entry, stream_host))
-    if include_dead:
-        for dead_host in dead_hosts.values():
-            entities.append(NpmDeadBinarySwitch(coordinator, entry, dead_host))
-
-    async_add_entities(entities, True)
-    # async_add_devices([NpmProxyBinarySwitch(coordinator, entry, "20")])
+    for include, attr, entity_class in (
+        (include_proxy, "proxy_hosts_data", NpmProxyBinarySwitch),
+        (include_redir, "redir_hosts_data", NpmRedirBinarySwitch),
+        (include_streams, "stream_hosts_data", NpmStreamBinarySwitch),
+        (include_dead, "dead_hosts_data", NpmDeadBinarySwitch),
+    ):
+        if include:
+            async_add_new_entities(
+                coordinator,
+                entry,
+                async_add_entities,
+                lambda attr=attr: getattr(api, attr),
+                lambda host, cls=entity_class: cls(coordinator, entry, host),
+            )
 
 
 class NpmProxyBinarySwitch(NpmSwitchesEntity, SwitchEntity):
@@ -99,6 +93,13 @@ class NpmProxyBinarySwitch(NpmSwitchesEntity, SwitchEntity):
     # def name(self):
     #     """Return the name of the switch."""
     #     return "NPM " + self.host["domain_names"][0].replace(".", " ").capitalize()
+
+    @property
+    def available(self):
+        """Unavailable once the host has been deleted in NPM."""
+        return super().available and self.coordinator.api.has_host(
+            self.host_id, self.host_type
+        )
 
     @property
     def icon(self):
@@ -151,6 +152,13 @@ class NpmRedirBinarySwitch(NpmSwitchesEntity, SwitchEntity):
         self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
 
     @property
+    def available(self):
+        """Unavailable once the host has been deleted in NPM."""
+        return super().available and self.coordinator.api.has_host(
+            self.host_id, self.host_type
+        )
+
+    @property
     def icon(self):
         """Return the icon of this switch."""
         if self.coordinator.api.is_host_enabled(self.host_id, self.host_type):
@@ -199,6 +207,13 @@ class NpmStreamBinarySwitch(NpmSwitchesEntity, SwitchEntity):
         await self.coordinator.api.disable_host(self.host_id, self.host_type)
         self.async_write_ha_state()
         self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+
+    @property
+    def available(self):
+        """Unavailable once the host has been deleted in NPM."""
+        return super().available and self.coordinator.api.has_host(
+            self.host_id, self.host_type
+        )
 
     @property
     def icon(self):
@@ -250,6 +265,13 @@ class NpmDeadBinarySwitch(NpmSwitchesEntity, SwitchEntity):
         await self.coordinator.api.disable_host(self.host_id, self.host_type)
         self.async_write_ha_state()
         self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+
+    @property
+    def available(self):
+        """Unavailable once the host has been deleted in NPM."""
+        return super().available and self.coordinator.api.has_host(
+            self.host_id, self.host_type
+        )
 
     @property
     def icon(self):

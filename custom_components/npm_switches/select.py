@@ -9,7 +9,7 @@ from .const import (
     DEFAULT_INCLUDE_ACCESS_LISTS,
     DEFAULT_ACCESS_LIST_NAME,
 )
-from .entity import NpmSwitchesEntity, host_unique_id
+from .entity import NpmSwitchesEntity, async_add_new_entities, host_unique_id
 from . import NpmSwitchesUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,14 +28,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
     if not include_access_lists:
         return
 
-    proxy_hosts = await api.get_proxy_hosts()
-    await api.get_access_lists()
-
-    entities = []
-    for proxy_host in proxy_hosts.values():
-        entities.append(NpmProxyAccessListSelect(coordinator, entry, proxy_host))
-
-    async_add_entities(entities, True)
+    async_add_new_entities(
+        coordinator,
+        entry,
+        async_add_entities,
+        lambda: api.proxy_hosts_data,
+        lambda host: NpmProxyAccessListSelect(coordinator, entry, host),
+    )
 
 
 class NpmProxyAccessListSelect(NpmSwitchesEntity, SelectEntity):
@@ -56,6 +55,13 @@ class NpmProxyAccessListSelect(NpmSwitchesEntity, SelectEntity):
             entry.entry_id, "proxy-hosts", self.host_id, "access_list"
         )
         self._attr_icon = "mdi:shield-lock"
+
+    @property
+    def available(self):
+        """Unavailable once the proxy host has been deleted in NPM."""
+        return super().available and self.coordinator.api.has_host(
+            self.host_id, "proxy-hosts"
+        )
 
     @property
     def options(self) -> list[str]:

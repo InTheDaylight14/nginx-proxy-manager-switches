@@ -21,7 +21,7 @@ from .const import (
     DEFAULT_INCLUDE_SENSORS,
     DEFAULT_INCLUDE_CERTS,
 )
-from .entity import NpmSwitchesEntity, certificate_label
+from .entity import NpmSwitchesEntity, async_add_new_entities, certificate_label
 from . import NpmSwitchesUpdateCoordinator
 
 
@@ -29,7 +29,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
     """Setup sensor platform."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
     api = hass.data[DOMAIN][entry.entry_id].api
-    certificates = await api.get_certificates()
     entities = []
 
     include_sensors = entry.options.get(
@@ -71,11 +70,16 @@ async def async_setup_entry(hass, entry, async_add_entities):
             entities.append(NpmSwitchesDeadSensor(coordinator, entry, "enabled"))
             entities.append(NpmSwitchesDeadSensor(coordinator, entry, "disabled"))
 
-    if include_certs:
-        for cert in certificates.values():
-            entities.append(NpmSwitchesCertSensor(coordinator, entry, cert))
-
     async_add_entities(entities, True)
+
+    if include_certs:
+        async_add_new_entities(
+            coordinator,
+            entry,
+            async_add_entities,
+            lambda: api.certificates_data,
+            lambda cert: NpmSwitchesCertSensor(coordinator, entry, cert),
+        )
 
 
 class NpmSwitchesProxySensor(NpmSwitchesEntity, SensorEntity):
@@ -206,6 +210,13 @@ class NpmSwitchesCertSensor(NpmSwitchesEntity, SensorEntity):
         self._attr_unique_id = f"{entry.entry_id} {"_cert_"} {self.cert_id}"
         self._attr_device_class = SensorDeviceClass.TIMESTAMP
         self._expires_on: Optional[datetime] = None
+
+    @property
+    def available(self):
+        """Unavailable once the certificate has been deleted in NPM."""
+        return super().available and self.cert_id in (
+            self.coordinator.api.certificates_data or {}
+        )
 
     @property
     def native_value(self):

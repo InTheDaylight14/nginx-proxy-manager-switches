@@ -373,31 +373,23 @@ class NpmSwitchesApiClient:
                 response["error"]["message"],
             )
 
+    def has_host(self, host_id: str, host_type: str) -> bool:
+        """Return True if the host was in the last successful fetch."""
+        return host_id in (self._hosts_by_type(host_type) or {})
+
     def is_host_enabled(self, host_id: str, host_type: str) -> bool:
         """Return True if the proxy is enabled.
         Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
-        if host_type == "proxy-hosts":
-            if self.proxy_hosts_data[host_id]["enabled"] == 1:
-                return True
-            else:
-                return False
-        elif host_type == "redirection-hosts":
-            if self.redir_hosts_data[host_id]["enabled"] == 1:
-                return True
-            else:
-                return False
-        elif host_type == "streams":
-            if self.stream_hosts_data[host_id]["enabled"] == 1:
-                return True
-            else:
-                return False
-        elif host_type == "dead-hosts":
-            if self.dead_hosts_data[host_id]["enabled"] == 1:
-                return True
-            else:
-                return False
-        else:
-            return None
+        host = (self._hosts_by_type(host_type) or {}).get(host_id)
+        return host is not None and host["enabled"] == 1
+
+    def _hosts_by_type(self, host_type: str) -> dict | None:
+        return {
+            "proxy-hosts": self.proxy_hosts_data,
+            "redirection-hosts": self.redir_hosts_data,
+            "streams": self.stream_hosts_data,
+            "dead-hosts": self.dead_hosts_data,
+        }.get(host_type)
 
     async def get_certificates(self) -> list():
         """Get a list of cirtificates."""
