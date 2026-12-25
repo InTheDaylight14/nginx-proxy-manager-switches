@@ -6,6 +6,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.npm_switches.const import (
+    CONF_AUTO_ADD_HOSTS,
     CONF_INCLUDE_ACCESS_LISTS,
     CONF_INCLUDE_CERTS,
     CONF_INCLUDE_DEAD,
@@ -108,6 +109,7 @@ async def test_options_flow(hass):
         CONF_INCLUDE_DEAD: False,
         CONF_INCLUDE_CERTS: False,
         CONF_INCLUDE_ACCESS_LISTS: False,
+        CONF_AUTO_ADD_HOSTS: False,
     }
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], user_input=options

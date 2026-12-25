@@ -38,6 +38,7 @@ CONF_INCLUDE_DEAD = "include_dead_hosts"
 CONF_INCLUDE_SENSORS = "include_enable_disable_count_sensors"
 CONF_INCLUDE_CERTS = "include_certificate_sensors"
 CONF_INCLUDE_ACCESS_LISTS = "include_access_lists"
+CONF_AUTO_ADD_HOSTS = "auto_add_new_hosts"
 DEFAULT_ENABLED = ""
 DEFAULT_USERNAME = ""
 DEFAULT_PASSWORD = ""
@@ -49,6 +50,7 @@ DEFAULT_INCLUDE_DEAD = False
 DEFAULT_INCLUDE_SENSORS = True
 DEFAULT_INCLUDE_CERTS = False
 DEFAULT_INCLUDE_ACCESS_LISTS = False
+DEFAULT_AUTO_ADD_HOSTS = True
 DEFAULT_ACCESS_LIST_NAME = "Publicly Accessible"
 
 # Defaults

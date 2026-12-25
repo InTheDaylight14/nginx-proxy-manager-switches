@@ -3,7 +3,12 @@ from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import DOMAIN, CONF_NPM_URL
+from .const import (
+    DOMAIN,
+    CONF_NPM_URL,
+    CONF_AUTO_ADD_HOSTS,
+    DEFAULT_AUTO_ADD_HOSTS,
+)
 
 DEVICE_NAME = "NPM"
 
@@ -32,8 +37,18 @@ def certificate_label(certificate):
     return f"{domains[0]} (+{len(domains) - 1} more)"
 
 
-def async_add_new_entities(coordinator, entry, async_add_entities, get_items, factory):
-    """Add an entity for each NPM item, now and whenever a new one appears.
+def auto_add_hosts(entry):
+    """Return True if hosts created in NPM should be added while running."""
+    return entry.options.get(
+        CONF_AUTO_ADD_HOSTS,
+        entry.data.get(CONF_AUTO_ADD_HOSTS, DEFAULT_AUTO_ADD_HOSTS),
+    )
+
+
+def async_add_new_entities(
+    coordinator, entry, async_add_entities, get_items, factory, listen=True
+):
+    """Add an entity for each NPM item, now and, if listen, when new ones appear.
 
     get_items returns the coordinator's current {id: item} dict. Ids already
     handled are remembered, so an item that vanishes and returns is not added
@@ -51,7 +66,8 @@ def async_add_new_entities(coordinator, entry, async_add_entities, get_items, fa
         async_add_entities([factory(items[item_id]) for item_id in new_ids])
 
     _add_new()
-    entry.async_on_unload(coordinator.async_add_listener(_add_new))
+    if listen:
+        entry.async_on_unload(coordinator.async_add_listener(_add_new))
 
 
 class NpmSwitchesEntity(CoordinatorEntity):

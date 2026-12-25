@@ -14,7 +14,8 @@
                     "include_dead_hosts": "Inkluder døde verter",
                     "include_enable_disable_count_sensors": "Inkluder aktiverte/deaktiverte tellesensorer",
                     "include_certificate_sensors": "Inkluder sertifikatsensorer og knapper",
-                    "include_access_lists": "Inkluder tilgangslister"
+                    "include_access_lists": "Inkluder tilgangslister",
+                    "auto_add_new_hosts": "Legg automatisk til nye Proxy-/Redirection-/Stream-/404-verter"
                 }
             },
             "tfa": {
@@ -69,7 +70,8 @@
                     "include_dead_hosts": "Inkluder døde verter",
                     "include_enable_disable_count_sensors": "Inkluder aktiverte/deaktiverte tellesensorer",
                     "include_certificate_sensors": "Inkluder sertifikatsensorer og knapper",
-                    "include_access_lists": "Inkluder tilgangslister"
+                    "include_access_lists": "Inkluder tilgangslister",
+                    "auto_add_new_hosts": "Legg automatisk til nye Proxy-/Redirection-/Stream-/404-verter"
                 }
             }
         }

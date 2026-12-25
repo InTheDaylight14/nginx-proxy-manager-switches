@@ -3,6 +3,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.npm_switches.const import (
+    CONF_AUTO_ADD_HOSTS,
     CONF_INCLUDE_CERTS,
     CONF_INDLUDE_PROXY,
     DOMAIN,
@@ -32,10 +33,10 @@ def _serve(aioclient_mock, hosts, certs=()):
         aioclient_mock.get(f"{MOCK_NPM_URL}/api/nginx/{path}", json=[])
 
 
-async def _setup(hass, aioclient_mock, hosts):
+async def _setup(hass, aioclient_mock, hosts, **data):
     entry = MockConfigEntry(
         domain=DOMAIN,
-        data={**MOCK_CONFIG, CONF_INCLUDE_CERTS: True},
+        data={**MOCK_CONFIG, CONF_INCLUDE_CERTS: True, **data},
         entry_id="test",
         title="test:81",
     )
@@ -104,3 +105,17 @@ async def test_options_change_drops_old_listeners(
 
     assert hass.data[DOMAIN][entry.entry_id] is not old
     assert not old._listeners
+
+
+async def test_auto_add_disabled(hass, aioclient_mock, bypass_new_token):
+    """With auto add off, new hosts wait for a reload."""
+    entry = await _setup(
+        hass, aioclient_mock, MOCK_PROXY_HOSTS_LIST[:1], **{CONF_AUTO_ADD_HOSTS: False}
+    )
+    _serve(aioclient_mock, MOCK_PROXY_HOSTS_LIST)
+    await _refresh(hass, entry)
+    assert hass.states.get(SECOND) is None
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(SECOND) is not None
