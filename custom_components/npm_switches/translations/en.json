@@ -14,8 +14,7 @@
                     "include_dead_hosts": "Include Dead Hosts",
                     "include_enable_disable_count_sensors": "Include Enabled/Disabled Count Sensors",
                     "include_certificate_sensors": "Include Certificate Sensors and Buttons",
-                    "include_access_lists": "Include Access Lists",
-                    "auto_add_new_hosts": "Auto add newly created Proxy/Redirection/Stream/404 Hosts"
+                    "include_access_lists": "Include Access Lists"
                 }
             },
             "tfa": {
@@ -70,8 +69,7 @@
                     "include_dead_hosts": "Include Dead Hosts",
                     "include_enable_disable_count_sensors": "Include Enabled/Disabled Count Sensors",
                     "include_certificate_sensors": "Include Certificate Sensors and Buttons",
-                    "include_access_lists": "Include Access Lists",
-                    "auto_add_new_hosts": "Auto add newly created Proxy/Redirection/Stream/404 Hosts"
+                    "include_access_lists": "Include Access Lists"
                 }
             }
         }

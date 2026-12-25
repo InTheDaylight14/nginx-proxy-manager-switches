@@ -28,7 +28,6 @@ from .const import (
     CONF_INCLUDE_SENSORS,
     CONF_INCLUDE_CERTS,
     CONF_INCLUDE_ACCESS_LISTS,
-    CONF_AUTO_ADD_HOSTS,
     DEFAULT_USERNAME,
     DEFAULT_PASSWORD,
     DEFAULT_NPM_URL,
@@ -39,7 +38,6 @@ from .const import (
     DEFAULT_INCLUDE_SENSORS,
     DEFAULT_INCLUDE_CERTS,
     DEFAULT_INCLUDE_ACCESS_LISTS,
-    DEFAULT_AUTO_ADD_HOSTS,
 )
 
 
@@ -364,12 +362,6 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
                             CONF_INCLUDE_ACCESS_LISTS, DEFAULT_INCLUDE_ACCESS_LISTS
                         ),
                     ): bool,
-                    vol.Optional(
-                        CONF_AUTO_ADD_HOSTS,
-                        default=defaults.get(
-                            CONF_AUTO_ADD_HOSTS, DEFAULT_AUTO_ADD_HOSTS
-                        ),
-                    ): bool,
                 }
             ),
             errors=self._errors,
@@ -462,15 +454,6 @@ class NPMSwitchesOptionsFlowHandler(config_entries.OptionsFlow):
                             CONF_INCLUDE_ACCESS_LISTS,
                             self.config_entry.data.get(
                                 CONF_INCLUDE_ACCESS_LISTS, DEFAULT_INCLUDE_ACCESS_LISTS
-                            ),
-                        ),
-                    ): bool,
-                    vol.Optional(
-                        CONF_AUTO_ADD_HOSTS,
-                        default=self.config_entry.options.get(
-                            CONF_AUTO_ADD_HOSTS,
-                            self.config_entry.data.get(
-                                CONF_AUTO_ADD_HOSTS, DEFAULT_AUTO_ADD_HOSTS
                             ),
                         ),
                     ): bool,

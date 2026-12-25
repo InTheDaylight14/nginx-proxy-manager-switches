@@ -9,12 +9,7 @@ from .const import (
     DEFAULT_INCLUDE_ACCESS_LISTS,
     DEFAULT_ACCESS_LIST_NAME,
 )
-from .entity import (
-    NpmSwitchesEntity,
-    async_add_new_entities,
-    auto_add_hosts,
-    host_unique_id,
-)
+from .entity import NpmSwitchesEntity, async_add_new_entities, host_unique_id
 from . import NpmSwitchesUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,7 +34,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
         async_add_entities,
         lambda: api.proxy_hosts_data,
         lambda host: NpmProxyAccessListSelect(coordinator, entry, host),
-        listen=auto_add_hosts(entry),
     )
 
 
