@@ -4,7 +4,12 @@ import asyncio
 import aiohttp
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt
-from custom_components.npm_switches.api import NpmSwitchesApiClient
+import pytest
+
+from custom_components.npm_switches.api import (
+    NpmSwitchesApiClient,
+    NpmSwitchesConnectionError,
+)
 
 from .const import (
     MOCK_NPM_URL,
@@ -41,58 +46,25 @@ async def test_api(hass, aioclient_mock, caplog):
 
     assert api.get_npm_url == MOCK_NPM_URL
 
-    # In order to get 100% coverage, we need to test `api_wrapper` to test the code
-    # that isn't already called by `async_get_data` and `async_set_title`. Because the
-    # only logic that lives inside `api_wrapper` that is not being handled by a third
-    # party library (aiohttp) is the exception handling, we also want to simulate
-    # raising the exceptions to ensure that the function handles them as expected.
-    # The caplog fixture allows access to log messages in tests. This is particularly
-    # useful during exception handling testing since often the only action as part of
-    # exception handling is a logging statement
-    caplog.clear()
-    aioclient_mock.put(
-        "https://jsonplaceholder.typicode.com/posts/1", exc=asyncio.TimeoutError
-    )
-    assert (
-        await api.api_wrapper("put", "https://jsonplaceholder.typicode.com/posts/1")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Timeout error fetching information from" in caplog.record_tuples[0][2]
-    )
 
-    caplog.clear()
+@pytest.mark.parametrize(
+    ("method", "failure"),
+    [
+        pytest.param("put", asyncio.TimeoutError, id="timeout"),
+        pytest.param("post", aiohttp.ClientError, id="client-error"),
+        pytest.param("post", TypeError, id="unreadable"),
+    ],
+)
+async def test_failed_request_raises(hass, aioclient_mock, method, failure):
+    """Callers get one exception type, whatever went wrong."""
+    api = NpmSwitchesApiClient(
+        "test", "test", MOCK_NPM_URL, async_get_clientsession(hass)
+    )
     aioclient_mock.post(
-        "https://jsonplaceholder.typicode.com/posts/1", exc=aiohttp.ClientError
+        MOCK_NPM_URL + "/api/tokens",
+        json={**MOCK_TOKEN, "expires": "2999-01-01T00:00:00.000Z"},
     )
-    assert (
-        await api.api_wrapper("post", "https://jsonplaceholder.typicode.com/posts/1")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Error fetching information from" in caplog.record_tuples[0][2]
-    )
-
-    caplog.clear()
-    aioclient_mock.post("https://jsonplaceholder.typicode.com/posts/2", exc=Exception)
-    assert (
-        await api.api_wrapper("post", "https://jsonplaceholder.typicode.com/posts/2")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Something really wrong happened!" in caplog.record_tuples[0][2]
-    )
-
-    caplog.clear()
-    aioclient_mock.post("https://jsonplaceholder.typicode.com/posts/3", exc=TypeError)
-    assert (
-        await api.api_wrapper("post", "https://jsonplaceholder.typicode.com/posts/3")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Error parsing information from" in caplog.record_tuples[0][2]
-    )
+    url = MOCK_NPM_URL + "/api/test"
+    aioclient_mock.request(method, url, exc=failure)
+    with pytest.raises(NpmSwitchesConnectionError):
+        await api.api_wrapper(method, url)
