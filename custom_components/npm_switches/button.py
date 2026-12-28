@@ -64,4 +64,7 @@ class NpmSwitchesCertificateRenewButton(NpmSwitchesEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Handle the button press."""
-        await self.coordinator.api.renew_certificate(self.cert_id)
+        try:
+            await self.coordinator.api.renew_certificate(self.cert_id)
+        finally:
+            await self.coordinator.async_refresh()

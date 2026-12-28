@@ -14,6 +14,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt
 
 TIMEOUT = 10
+# NPM answers a renewal only when certbot is done, and allows it 15 minutes.
+RENEW_TIMEOUT = 900
 # NPM briefly answers 502/503/504 (HTML) while its backend or nginx reloads.
 TRANSIENT_STATUSES = (502, 503, 504)
 TRANSIENT_RETRY_DELAY = 1
@@ -413,14 +415,12 @@ class NpmSwitchesApiClient:
         url = (
             self._npm_url + "/api/nginx/certificates/" + str(certificate_id) + "/renew"
         )
-        response = await self.api_wrapper("post", url, headers=self._headers)
-
-        if response is True:
-            await self.get_certificates()
-        elif "error" in response.keys():
-            _LOGGER.error(
-                "Error renewing certificate. Error message: '%s'",
-                response["error"]["message"],
+        response = await self.api_wrapper(
+            "post", url, headers=self._headers, timeout=RENEW_TIMEOUT
+        )
+        if isinstance(response, dict) and "error" in response:
+            raise NpmSwitchesApiError(
+                f"NPM could not renew certificate: {_error_message(response)}"
             )
 
     async def get_access_lists(self) -> dict:
@@ -518,6 +518,7 @@ class NpmSwitchesApiClient:
         data: dict = None,
         headers: dict = None,
         _retry: bool = True,
+        timeout: float | None = None,
     ) -> dict:
         """Send a request to the API and return the decoded answer.
 
@@ -528,7 +529,7 @@ class NpmSwitchesApiClient:
             headers = self._headers
 
         try:
-            async with asyncio.timeout(TIMEOUT):
+            async with asyncio.timeout(timeout or TIMEOUT):
                 if method in ("get", "token_refresh"):
                     response = await self._session.get(url, headers=headers)
                     if method == "get" and response.status in TRANSIENT_STATUSES:
@@ -572,7 +573,16 @@ class NpmSwitchesApiClient:
                         raise _TokenRejected()
 
                 elif method == "post" or method == "token":
-                    response = await self._session.post(url, headers=headers, json=data)
+                    kwargs = {}
+                    if timeout is not None:
+                        # The session has its own limit of 5 minutes. An NPM
+                        # that is down must still be noticed quickly.
+                        kwargs["timeout"] = aiohttp.ClientTimeout(
+                            total=timeout, sock_connect=TIMEOUT
+                        )
+                    response = await self._session.post(
+                        url, headers=headers, json=data, **kwargs
+                    )
                     if method != "token" and response.status == 401:
                         raise _TokenRejected()
                     if method == "token" and (
@@ -593,7 +603,7 @@ class NpmSwitchesApiClient:
             # 2FA-required subclass) if interactive re-authentication is needed.
             await self.async_get_new_token()
             return await self.api_wrapper(
-                method, url, data=data, headers=None, _retry=False
+                method, url, data=data, headers=None, _retry=False, timeout=timeout
             )
 
         except TimeoutError as exception:
