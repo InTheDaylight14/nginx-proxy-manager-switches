@@ -4,7 +4,7 @@
 NAME = "NPM Switches"
 DOMAIN = "npm_switches"
 DOMAIN_DATA = f"{DOMAIN}_data"
-VERSION = "2.5.0"
+VERSION = "2.5.1"
 ATTRIBUTION = "Data provided by your NPM Instance"
 ISSUE_URL = "https://github.com/InTheDaylight14/nginx-proxy-manager-switches/issues"
 
