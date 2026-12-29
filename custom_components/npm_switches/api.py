@@ -5,12 +5,12 @@ import asyncio
 from collections.abc import Callable
 from datetime import timedelta, timezone
 import functools
-import socket
 
 # from typing import Optional
 # from datetime import datetime
 import aiohttp
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt
 
 TIMEOUT = 10
@@ -65,21 +65,19 @@ def _parse_expires(value: str | None):
     return parsed
 
 
-def _raise_ha_error_on_auth(func):
-    """Surface auth failures from user actions as clean Home Assistant errors."""
+def _raise_ha_error(func):
+    """Surface failures of user actions as clean Home Assistant errors."""
 
     @functools.wraps(func)
     async def wrapper(*args, **kwargs):
         try:
             return await func(*args, **kwargs)
         except NpmSwitchesAuthError as exception:
-            try:
-                from homeassistant.exceptions import HomeAssistantError
-            except ImportError:  # pragma: no cover - HA always present at runtime
-                raise exception
             raise HomeAssistantError(
                 f"NPM authentication failed, re-authentication required: {exception}"
             ) from exception
+        except NpmSwitchesConnectionError as exception:
+            raise HomeAssistantError(str(exception)) from exception
 
     return wrapper
 
@@ -306,7 +304,13 @@ class NpmSwitchesApiClient:
         if not self._token or not self._headers:
             return False
         url = self._npm_url + "/api/tokens"
-        response = await self.api_wrapper("token_refresh", url, headers=self._headers)
+        try:
+            response = await self.api_wrapper(
+                "token_refresh", url, headers=self._headers
+            )
+        except NpmSwitchesConnectionError as exception:
+            _LOGGER.debug("Could not refresh the NPM token: %s", exception)
+            return False
         if isinstance(response, dict) and "token" in response and "expires" in response:
             self._set_token(response["token"], response["expires"])
             return True
@@ -327,7 +331,7 @@ class NpmSwitchesApiClient:
 
             await self.async_get_new_token()
 
-    @_raise_ha_error_on_auth
+    @_raise_ha_error
     async def enable_host(self, host_id: str, host_type: str) -> None:
         """Enable the passed host
         Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
@@ -351,7 +355,7 @@ class NpmSwitchesApiClient:
                 response["error"]["message"],
             )
 
-    @_raise_ha_error_on_auth
+    @_raise_ha_error
     async def disable_host(self, host_id: str, host_type: str) -> None:
         """Disable the passed host.
         Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
@@ -407,7 +411,7 @@ class NpmSwitchesApiClient:
         """Get a single certificate"""
         return self.certificates_data[certificate_id]
 
-    @_raise_ha_error_on_auth
+    @_raise_ha_error
     async def renew_certificate(self, certificate_id: int) -> None:
         """Renew the passed certificate"""
         url = (
@@ -445,7 +449,7 @@ class NpmSwitchesApiClient:
             return None
         return self.access_lists_data.get(str(access_list_id))
 
-    @_raise_ha_error_on_auth
+    @_raise_ha_error
     async def set_proxy_host_access_list(
         self, host_id: str, access_list_id: int
     ) -> dict | None:
@@ -522,7 +526,10 @@ class NpmSwitchesApiClient:
         headers: dict = None,
         _retry: bool = True,
     ) -> dict:
-        """Get information from the API."""
+        """Send a request to the API and return the decoded answer.
+
+        Raises NpmSwitchesConnectionError when there is no usable answer.
+        """
         if method not in ("token", "token_refresh"):
             await self.async_check_token_expiration()
             headers = self._headers
@@ -562,10 +569,7 @@ class NpmSwitchesApiClient:
                     response = await self._session.put(url, headers=headers, json=data)
                     if response.status == 401:
                         raise _TokenRejected()
-                    try:
-                        return await response.json()
-                    except Exception:
-                        return response.status == 200
+                    return await response.json()
 
                 elif method == "patch":
                     response = await self._session.patch(
@@ -587,9 +591,6 @@ class NpmSwitchesApiClient:
                         )
                     return await response.json()
 
-        except (NpmSwitchesAuthError, NpmSwitchesConnectionError):
-            raise
-
         except _TokenRejected:
             self._token = None
             self._headers = None
@@ -602,28 +603,20 @@ class NpmSwitchesApiClient:
                 method, url, data=data, headers=None, _retry=False
             )
 
-        except asyncio.TimeoutError as exception:
-            _LOGGER.error(
-                "Timeout error fetching information from %s - %s",
-                url,
-                exception,
-            )
-            if method == "token":
-                raise NpmSwitchesConnectionError(str(exception)) from exception
-
-        except (KeyError, TypeError) as exception:
-            _LOGGER.error(
-                "Error parsing information from %s - %s",
-                url,
-                exception,
-            )
-        except (aiohttp.ClientError, socket.gaierror) as exception:
-            _LOGGER.error(
-                "Error fetching information from %s - %s",
-                url,
-                exception,
-            )
-            if method == "token":
-                raise NpmSwitchesConnectionError(str(exception)) from exception
-        except Exception as exception:  # pylint: disable=broad-except
-            _LOGGER.error("Something really wrong happened! - %s", exception)
+        except TimeoutError as exception:
+            raise NpmSwitchesConnectionError(
+                f"Timeout waiting for NPM at {url}"
+            ) from exception
+        except aiohttp.ContentTypeError as exception:
+            # A ClientError, but NPM or a proxy did answer, typically with HTML.
+            raise NpmSwitchesConnectionError(
+                f"NPM sent an unreadable answer for {url} (HTTP {exception.status})"
+            ) from exception
+        except (aiohttp.ClientError, OSError) as exception:
+            raise NpmSwitchesConnectionError(
+                f"Could not reach NPM at {url}: {exception}"
+            ) from exception
+        except (KeyError, TypeError, ValueError) as exception:
+            raise NpmSwitchesConnectionError(
+                f"NPM sent an unreadable answer for {url}"
+            ) from exception

@@ -1,5 +1,7 @@
 """Adds config flow for Blueprint."""
 
+import logging
+
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
@@ -39,6 +41,7 @@ from .const import (
     DEFAULT_INCLUDE_ACCESS_LISTS,
 )
 
+_LOGGER = logging.getLogger(__name__)
 
 DOCS_URL = "https://github.com/InTheDaylight14/nginx-proxy-manager-switches"
 
@@ -84,7 +87,8 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 self._user_input = dict(user_input)
                 self._challenge_token = err.challenge_token
                 return await self.async_step_tfa()
-            except NpmSwitchesConnectionError:
+            except NpmSwitchesConnectionError as err:
+                _LOGGER.warning("Could not connect to NPM: %s", err)
                 self._errors["base"] = "cannot_connect"
                 return await self._show_config_form(user_input)
             except Exception:  # pylint: disable=broad-except
@@ -116,7 +120,8 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 )
             except NpmSwitchesInvalidTwoFactorError:
                 self._errors["base"] = "invalid_tfa"
-            except NpmSwitchesConnectionError:
+            except NpmSwitchesConnectionError as err:
+                _LOGGER.warning("Could not connect to NPM: %s", err)
                 self._errors["base"] = "cannot_connect"
             except Exception:  # pylint: disable=broad-except
                 self._errors["base"] = "auth"
@@ -182,7 +187,8 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 self._user_input = merged_data
                 self._challenge_token = err.challenge_token
                 return await self.async_step_tfa()
-            except NpmSwitchesConnectionError:
+            except NpmSwitchesConnectionError as err:
+                _LOGGER.warning("Could not connect to NPM: %s", err)
                 self._errors["base"] = "cannot_connect"
             except Exception:  # pylint: disable=broad-except
                 self._errors["base"] = "auth"
@@ -257,7 +263,8 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 self._user_input = merged_data
                 self._challenge_token = err.challenge_token
                 return await self.async_step_tfa()
-            except NpmSwitchesConnectionError:
+            except NpmSwitchesConnectionError as err:
+                _LOGGER.warning("Could not connect to NPM: %s", err)
                 self._errors["base"] = "cannot_connect"
             except Exception:  # pylint: disable=broad-except
                 self._errors["base"] = "auth"
