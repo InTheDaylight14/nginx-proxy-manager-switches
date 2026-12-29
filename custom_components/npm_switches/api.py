@@ -607,6 +607,11 @@ class NpmSwitchesApiClient:
             raise NpmSwitchesConnectionError(
                 f"Timeout waiting for NPM at {url}"
             ) from exception
+        except aiohttp.ContentTypeError as exception:
+            # A ClientError, but NPM or a proxy did answer, typically with HTML.
+            raise NpmSwitchesConnectionError(
+                f"NPM sent an unreadable answer for {url} (HTTP {exception.status})"
+            ) from exception
         except (aiohttp.ClientError, OSError) as exception:
             raise NpmSwitchesConnectionError(
                 f"Could not reach NPM at {url}: {exception}"

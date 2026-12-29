@@ -68,3 +68,17 @@ async def test_failed_request_raises(hass, aioclient_mock, method, failure):
     aioclient_mock.request(method, url, exc=failure)
     with pytest.raises(NpmSwitchesConnectionError):
         await api.api_wrapper(method, url)
+
+
+async def test_html_answer_is_not_reported_as_unreachable(hass, aioclient_mock):
+    """aiohttp's error for an HTML body is also a ClientError."""
+    api = NpmSwitchesApiClient(
+        "test", "test", MOCK_NPM_URL, async_get_clientsession(hass)
+    )
+    url = MOCK_NPM_URL + "/api/tokens"
+    # The mocked response decodes any content type, so raise what aiohttp would.
+    aioclient_mock.post(url, exc=aiohttp.ContentTypeError(None, (), status=502))
+    with pytest.raises(
+        NpmSwitchesConnectionError, match=r"unreadable answer .*\(HTTP 502\)"
+    ):
+        await api.async_get_new_token()
