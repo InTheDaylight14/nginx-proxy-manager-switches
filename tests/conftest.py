@@ -8,9 +8,8 @@
 # Fixtures that are defined in conftest.py are available across all tests. You can also
 # define fixtures within a particular test file to scope them locally.
 #
-# pytest_homeassistant_custom_component provides some fixtures that are provided by
-# Home Assistant core. You can find those fixture definitions here:
-# https://github.com/MatthewFlamm/pytest-homeassistant-custom-component/blob/master/pytest_homeassistant_custom_component/common.py
+# pytest-homeassistant provides the fixtures of Home Assistant core:
+# https://contributors.home-assistant.io/marketplace/guides/testing/
 #
 # See here for more info: https://docs.pytest.org/en/latest/fixture.html (note that
 # pytest includes fixtures OOB which you can use as defined on this page)
@@ -19,15 +18,6 @@ from unittest.mock import patch
 from .const import MOCK_NPM_URL, MOCK_PROXY_HOSTS_DICT, MOCK_TOKEN
 
 import pytest
-
-pytest_plugins = "pytest_homeassistant_custom_component"
-
-
-# This fixture enables loading custom integrations in all tests.
-# Remove to enable selective use of this fixture
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    yield
 
 
 # This fixture is used to prevent HomeAssistant from attempting to create and dismiss persistent
