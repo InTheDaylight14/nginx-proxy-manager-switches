@@ -4,6 +4,7 @@ from homeassistant.components.switch import SwitchEntity
 
 # from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
     DOMAIN,
@@ -62,7 +63,31 @@ async def async_setup_entry(hass, entry, async_add_entities):
             )
 
 
-class NpmProxyBinarySwitch(NpmSwitchesEntity, SwitchEntity):
+class NpmHostSwitch(NpmSwitchesEntity, SwitchEntity):
+    """Base for the switches that enable or disable a host in NPM."""
+
+    async def _async_set_enabled(self, enabled: bool) -> None:
+        """Enable or disable the host, then read what NPM really stored.
+
+        NPM saves the change before it reloads nginx, so the state can have
+        changed even when it reports an error.
+        """
+        api = self.coordinator.api
+        try:
+            if enabled:
+                await api.enable_host(self.host_id, self.host_type)
+            else:
+                await api.disable_host(self.host_id, self.host_type)
+        except HomeAssistantError:
+            # Not async_request_refresh: that can wait for up to 10 seconds.
+            await self.coordinator.async_refresh()
+            raise
+        self.host = await api.get_host(self.host_id, self.host_type)
+        self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
+
+
+class NpmProxyBinarySwitch(NpmHostSwitch):
     """Switches to enable/disable the Proxy Host Type in NPM"""
 
     def __init__(
@@ -81,15 +106,11 @@ class NpmProxyBinarySwitch(NpmSwitchesEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs):  # pylint: disable=unused-argument
         """Turn on the switch."""
-        await self.coordinator.api.enable_host(self.host_id, self.host_type)
-        self.async_write_ha_state()
-        self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+        await self._async_set_enabled(True)
 
     async def async_turn_off(self, **kwargs):  # pylint: disable=unused-argument
         """Turn off the switch."""
-        await self.coordinator.api.disable_host(self.host_id, self.host_type)
-        self.async_write_ha_state()
-        self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+        await self._async_set_enabled(False)
 
     # @property
     # def name(self):
@@ -124,7 +145,7 @@ class NpmProxyBinarySwitch(NpmSwitchesEntity, SwitchEntity):
             "access_list_id": self.host.get("access_list_id"),
         }
 
-class NpmRedirBinarySwitch(NpmSwitchesEntity, SwitchEntity):
+class NpmRedirBinarySwitch(NpmHostSwitch):
     """Switches to enable/disable the Redir Host Type in NPM"""
 
     def __init__(
@@ -143,15 +164,11 @@ class NpmRedirBinarySwitch(NpmSwitchesEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs):  # pylint: disable=unused-argument
         """Turn on the switch."""
-        await self.coordinator.api.enable_host(self.host_id, self.host_type)
-        self.async_write_ha_state()
-        self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+        await self._async_set_enabled(True)
 
     async def async_turn_off(self, **kwargs):  # pylint: disable=unused-argument
         """Turn off the switch."""
-        await self.coordinator.api.disable_host(self.host_id, self.host_type)
-        self.async_write_ha_state()
-        self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+        await self._async_set_enabled(False)
 
     @property
     def available(self):
@@ -181,7 +198,7 @@ class NpmRedirBinarySwitch(NpmSwitchesEntity, SwitchEntity):
             # "forward_domain_name": self.host["forward_domain_names"],
         }
 
-class NpmStreamBinarySwitch(NpmSwitchesEntity, SwitchEntity):
+class NpmStreamBinarySwitch(NpmHostSwitch):
     """Switches to enable/disable the Redir Host Type in NPM"""
 
     def __init__(
@@ -200,15 +217,11 @@ class NpmStreamBinarySwitch(NpmSwitchesEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs):  # pylint: disable=unused-argument
         """Turn on the switch."""
-        await self.coordinator.api.enable_host(self.host_id, self.host_type)
-        self.async_write_ha_state()
-        self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+        await self._async_set_enabled(True)
 
     async def async_turn_off(self, **kwargs):  # pylint: disable=unused-argument
         """Turn off the switch."""
-        await self.coordinator.api.disable_host(self.host_id, self.host_type)
-        self.async_write_ha_state()
-        self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+        await self._async_set_enabled(False)
 
     @property
     def available(self):
@@ -239,7 +252,7 @@ class NpmStreamBinarySwitch(NpmSwitchesEntity, SwitchEntity):
             # "forward_domain_name": self.host["forward_domain_names"],
         }
 
-class NpmDeadBinarySwitch(NpmSwitchesEntity, SwitchEntity):
+class NpmDeadBinarySwitch(NpmHostSwitch):
     """Switches to enable/disable the Dead Host Type in NPM"""
 
     def __init__(
@@ -258,15 +271,11 @@ class NpmDeadBinarySwitch(NpmSwitchesEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs):  # pylint: disable=unused-argument
         """Turn on the switch."""
-        await self.coordinator.api.enable_host(self.host_id, self.host_type)
-        self.async_write_ha_state()
-        self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+        await self._async_set_enabled(True)
 
     async def async_turn_off(self, **kwargs):  # pylint: disable=unused-argument
         """Turn off the switch."""
-        await self.coordinator.api.disable_host(self.host_id, self.host_type)
-        self.async_write_ha_state()
-        self.host = await self.coordinator.api.get_host(self.host_id, self.host_type)
+        await self._async_set_enabled(False)
 
     @property
     def available(self):

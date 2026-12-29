@@ -30,6 +30,10 @@ class NpmSwitchesConnectionError(Exception):
     """Connection or timeout error communicating with NPM."""
 
 
+class NpmSwitchesApiError(Exception):
+    """NPM answered that it could not carry out the request."""
+
+
 class NpmSwitchesAuthError(Exception):
     """Authentication error with NPM."""
 
@@ -65,6 +69,14 @@ def _parse_expires(value: str | None):
     return parsed
 
 
+def _error_message(response) -> str:
+    """Return the message of an NPM error body."""
+    error = response.get("error") if isinstance(response, dict) else None
+    if isinstance(error, dict) and error.get("message"):
+        return error["message"]
+    return "unexpected response"
+
+
 def _raise_ha_error(func):
     """Surface failures of user actions as clean Home Assistant errors."""
 
@@ -76,7 +88,7 @@ def _raise_ha_error(func):
             raise HomeAssistantError(
                 f"NPM authentication failed, re-authentication required: {exception}"
             ) from exception
-        except NpmSwitchesConnectionError as exception:
+        except (NpmSwitchesApiError, NpmSwitchesConnectionError) as exception:
             raise HomeAssistantError(str(exception)) from exception
 
     return wrapper
@@ -335,48 +347,32 @@ class NpmSwitchesApiClient:
     async def enable_host(self, host_id: str, host_type: str) -> None:
         """Enable the passed host
         Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
-        url = self._npm_url + "/api/nginx/" + host_type + "/" + host_id + "/enable"
-        response = await self.api_wrapper("post", url, headers=self._headers)
-
-        if response is True:
-            if host_type == "proxy-hosts":
-                self.proxy_hosts_data[host_id]["enabled"] = 1
-            if host_type == "redirection-hosts":
-                self.redir_hosts_data[host_id]["enabled"] = 1
-            if host_type == "streams":
-                self.stream_hosts_data[host_id]["enabled"] = 1
-            if host_type == "dead-hosts":
-                self.dead_hosts_data[host_id]["enabled"] = 1
-        elif "error" in response.keys():
-            _LOGGER.error(
-                "Error enabling host type %s host id %s. Error message: '%s'",
-                host_type,
-                host_id,
-                response["error"]["message"],
-            )
+        await self._set_host_enabled(host_id, host_type, True)
 
     @_raise_ha_error
     async def disable_host(self, host_id: str, host_type: str) -> None:
         """Disable the passed host.
         Host Type: proxy-hosts, redirection-hosts, streams, dead-hosts"""
-        url = self._npm_url + "/api/nginx/" + host_type + "/" + host_id + "/disable"
+        await self._set_host_enabled(host_id, host_type, False)
 
+    async def _set_host_enabled(
+        self, host_id: str, host_type: str, enabled: bool
+    ) -> None:
+        """Enable or disable a host, raising if NPM did not confirm it."""
+        action = "enable" if enabled else "disable"
+        url = f"{self._npm_url}/api/nginx/{host_type}/{host_id}/{action}"
         response = await self.api_wrapper("post", url, headers=self._headers)
-        if response is True:
-            if host_type == "proxy-hosts":
-                self.proxy_hosts_data[host_id]["enabled"] = 0
-            if host_type == "redirection-hosts":
-                self.redir_hosts_data[host_id]["enabled"] = 0
-            if host_type == "streams":
-                self.stream_hosts_data[host_id]["enabled"] = 0
-            if host_type == "dead-hosts":
-                self.dead_hosts_data[host_id]["enabled"] = 0
-        elif "error" in response.keys():
-            _LOGGER.error(
-                "Error enabling host type %s host id %s. Error message: '%s'",
-                host_type,
-                host_id,
-                response["error"]["message"],
+        # NPM refuses a change that is already in place, e.g. "Host is already
+        # enabled". Turning on what is already on must not fail an automation.
+        if response is True or str(_error_message(response)).endswith(
+            f"is already {action}d"
+        ):
+            host = await self.get_host(host_id, host_type)
+            host["enabled"] = int(enabled)
+        else:
+            raise NpmSwitchesApiError(
+                f"NPM could not {action} {host_type} {host_id}: "
+                f"{_error_message(response)}"
             )
 
     def has_host(self, host_id: str, host_type: str) -> bool:
@@ -495,13 +491,10 @@ class NpmSwitchesApiClient:
             if self.proxy_hosts_data is not None:
                 self.proxy_hosts_data[str(host_id)] = response
             return response
-        elif isinstance(response, dict) and "error" in response:
-            _LOGGER.error(
-                "Error setting access list for proxy host %s. Error message: '%s'",
-                host_id,
-                response["error"].get("message"),
-            )
-        return None
+        raise NpmSwitchesApiError(
+            f"NPM could not set the access list of proxy host {host_id}: "
+            f"{_error_message(response)}"
+        )
 
     @property
     def get_num_proxy_enabled(self) -> int:
