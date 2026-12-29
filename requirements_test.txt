@@ -1,4 +1,4 @@
-pytest-homeassistant-custom-component
-homeassistant
-pytest
-
+# Same version as the Home Assistant release to test against
+pytest-homeassistant[bluetooth]==2026.12.3
+pytest-timeout
+pytest-xdist

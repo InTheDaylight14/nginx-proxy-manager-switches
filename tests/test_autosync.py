@@ -1,6 +1,6 @@
 """Hosts and certificates added or deleted in NPM are reflected without a reload."""
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.npm_switches.const import (
     CONF_INCLUDE_CERTS,
