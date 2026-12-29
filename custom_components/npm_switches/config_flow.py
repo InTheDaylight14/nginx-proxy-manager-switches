@@ -117,6 +117,8 @@ class NPMSwitchesFloHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 )
             except NpmSwitchesInvalidTwoFactorError:
                 self._errors["base"] = "invalid_tfa"
+            except NpmSwitchesConnectionError:
+                self._errors["base"] = "cannot_connect"
             except Exception:  # pylint: disable=broad-except
                 self._errors["base"] = "auth"
             else:

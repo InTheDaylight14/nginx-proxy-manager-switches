@@ -17,6 +17,8 @@ TIMEOUT = 10
 # NPM briefly answers 502/503/504 (HTML) while its backend or nginx reloads.
 TRANSIENT_STATUSES = (502, 503, 504)
 TRANSIENT_RETRY_DELAY = 1
+# NPM can answer these, not 401, for a token it no longer accepts.
+SUSPECT_TOKEN_STATUSES = (400, 500)
 
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
@@ -543,6 +545,17 @@ class NpmSwitchesApiClient:
                             )
                     if method != "token_refresh" and response.status == 401:
                         raise _TokenRejected()
+                    if (
+                        method == "get"
+                        and _retry
+                        and response.status in SUSPECT_TOKEN_STATUSES
+                    ):
+                        # If NPM won't refresh the token either, log in again.
+                        # The old token is only replaced once that succeeds, so
+                        # an outage can't force a 2FA user to re-authenticate.
+                        if not await self.async_refresh_token():
+                            await self.async_get_new_token()
+                        return await self.api_wrapper(method, url, _retry=False)
                     return await response.json()
 
                 elif method == "put":
@@ -565,6 +578,13 @@ class NpmSwitchesApiClient:
                     response = await self._session.post(url, headers=headers, json=data)
                     if method != "token" and response.status == 401:
                         raise _TokenRejected()
+                    if method == "token" and (
+                        response.status == 429 or response.status >= 500
+                    ):
+                        # Server trouble or rate limiting, not bad credentials.
+                        raise NpmSwitchesConnectionError(
+                            f"NPM returned HTTP {response.status} for {url}"
+                        )
                     return await response.json()
 
         except (NpmSwitchesAuthError, NpmSwitchesConnectionError):
