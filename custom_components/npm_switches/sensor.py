@@ -21,7 +21,7 @@ from .const import (
     DEFAULT_INCLUDE_SENSORS,
     DEFAULT_INCLUDE_CERTS,
 )
-from .entity import NpmSwitchesEntity, async_add_new_entities, certificate_label
+from .entity import NpmSwitchesEntity, async_sync_entities, certificate_label
 from . import NpmSwitchesUpdateCoordinator
 
 
@@ -73,12 +73,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(entities, True)
 
     if include_certs:
-        async_add_new_entities(
+        async_sync_entities(
             coordinator,
             entry,
             async_add_entities,
             lambda: api.certificates_data,
             lambda cert: NpmSwitchesCertSensor(coordinator, entry, cert),
+            domain="sensor",
+            prefix=f"{entry.entry_id} _cert_ ",
         )
 
 

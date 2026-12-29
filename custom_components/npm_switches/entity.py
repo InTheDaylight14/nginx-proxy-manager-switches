@@ -1,5 +1,6 @@
 """NPM Switches Entity class"""
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 
@@ -32,26 +33,51 @@ def certificate_label(certificate):
     return f"{domains[0]} (+{len(domains) - 1} more)"
 
 
-def async_add_new_entities(coordinator, entry, async_add_entities, get_items, factory):
-    """Add an entity for each NPM item, now and whenever a new one appears.
+def async_sync_entities(
+    coordinator,
+    entry,
+    async_add_entities,
+    get_items,
+    factory,
+    *,
+    domain,
+    prefix,
+    suffix="",
+):
+    """Keep one entity per NPM item, at setup and after every update.
 
-    get_items returns the coordinator's current {id: item} dict. Ids already
-    handled are remembered, so an item that vanishes and returns is not added
-    twice; its existing entity just becomes available again.
+    get_items returns the coordinator's current {id: item} dict. Entities are
+    added for new ids. Registry entries whose unique id is prefix + id + suffix
+    are removed once NPM no longer lists that id, including items deleted while
+    Home Assistant was not running. Nothing is removed after a failed update.
     """
     known = set()
 
     @callback
-    def _add_new():
-        items = get_items() or {}
-        new_ids = [item_id for item_id in items if item_id not in known]
-        if not new_ids:
+    def _sync():
+        items = get_items()
+        if items is None or not coordinator.last_update_success:
             return
-        known.update(new_ids)
-        async_add_entities([factory(items[item_id]) for item_id in new_ids])
 
-    _add_new()
-    entry.async_on_unload(coordinator.async_add_listener(_add_new))
+        registry = er.async_get(coordinator.hass)
+        for registered in er.async_entries_for_config_entry(registry, entry.entry_id):
+            unique_id = registered.unique_id
+            if registered.domain != domain or not (
+                unique_id.startswith(prefix) and unique_id.endswith(suffix)
+            ):
+                continue
+            item_id = unique_id[len(prefix) : len(unique_id) - len(suffix)]
+            if item_id.isdigit() and item_id not in items:
+                registry.async_remove(registered.entity_id)
+
+        known.intersection_update(items)
+        new_ids = [item_id for item_id in items if item_id not in known]
+        if new_ids:
+            known.update(new_ids)
+            async_add_entities([factory(items[item_id]) for item_id in new_ids])
+
+    _sync()
+    entry.async_on_unload(coordinator.async_add_listener(_sync))
 
 
 class NpmSwitchesEntity(CoordinatorEntity):

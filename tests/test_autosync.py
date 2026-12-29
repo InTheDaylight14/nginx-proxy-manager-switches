@@ -62,12 +62,44 @@ async def test_host_added_and_deleted(hass, aioclient_mock, bypass_new_token):
 
     _serve(aioclient_mock, MOCK_PROXY_HOSTS_LIST[1:])
     await _refresh(hass, entry)
-    assert hass.states.get(FIRST).state == "unavailable"
-    assert er.async_get(hass).async_get(FIRST) is not None  # kept, not removed
+    assert hass.states.get(FIRST) is None
+    assert er.async_get(hass).async_get(FIRST) is None
+    assert hass.states.get(SECOND) is not None
 
     _serve(aioclient_mock, MOCK_PROXY_HOSTS_LIST)
     await _refresh(hass, entry)
     assert hass.states.get(FIRST).state != "unavailable"
+
+
+async def test_failed_update_removes_nothing(hass, aioclient_mock, bypass_new_token):
+    entry = await _setup(hass, aioclient_mock, MOCK_PROXY_HOSTS_LIST)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(HOSTS, json={"error": {"message": "boom"}})
+    await _refresh(hass, entry)
+    assert er.async_get(hass).async_get(FIRST) is not None
+    assert er.async_get(hass).async_get(SECOND) is not None
+
+
+async def test_host_deleted_while_not_running(hass, aioclient_mock, bypass_new_token):
+    """A leftover registry entry is cleared at setup; other entries stay."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=MOCK_CONFIG, entry_id="test", title="test:81"
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    stale = registry.async_get_or_create(
+        "switch", DOMAIN, "test_proxy-hosts_999", config_entry=entry
+    )
+    # Streams are not enabled, so their entries are left alone.
+    other = registry.async_get_or_create(
+        "switch", DOMAIN, "test_streams_999", config_entry=entry
+    )
+    _serve(aioclient_mock, MOCK_PROXY_HOSTS_LIST)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert registry.async_get(stale.entity_id) is None
+    assert registry.async_get(other.entity_id) is not None
 
 
 async def test_certificate_added_and_deleted(hass, aioclient_mock, bypass_new_token):
@@ -87,8 +119,7 @@ async def test_certificate_added_and_deleted(hass, aioclient_mock, bypass_new_to
 
     _serve(aioclient_mock, MOCK_PROXY_HOSTS_LIST)
     await _refresh(hass, entry)
-    for entity_id in cert_entities():
-        assert hass.states.get(entity_id).state == "unavailable"
+    assert cert_entities() == [None, None]
 
 
 async def test_options_change_drops_old_listeners(

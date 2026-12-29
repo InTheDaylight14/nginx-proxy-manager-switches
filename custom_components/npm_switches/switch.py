@@ -16,7 +16,7 @@ from .const import (
     DEFAULT_INCLUDE_STREAMS,
     DEFAULT_INCLUDE_DEAD,
 )
-from .entity import NpmSwitchesEntity, async_add_new_entities, host_unique_id
+from .entity import NpmSwitchesEntity, async_sync_entities, host_unique_id
 from . import NpmSwitchesUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,19 +44,21 @@ async def async_setup_entry(hass, entry, async_add_entities):
         entry.data.get(CONF_INCLUDE_DEAD, DEFAULT_INCLUDE_DEAD),
     )
 
-    for include, attr, entity_class in (
-        (include_proxy, "proxy_hosts_data", NpmProxyBinarySwitch),
-        (include_redir, "redir_hosts_data", NpmRedirBinarySwitch),
-        (include_streams, "stream_hosts_data", NpmStreamBinarySwitch),
-        (include_dead, "dead_hosts_data", NpmDeadBinarySwitch),
+    for include, host_type, attr, entity_class in (
+        (include_proxy, "proxy-hosts", "proxy_hosts_data", NpmProxyBinarySwitch),
+        (include_redir, "redirection-hosts", "redir_hosts_data", NpmRedirBinarySwitch),
+        (include_streams, "streams", "stream_hosts_data", NpmStreamBinarySwitch),
+        (include_dead, "dead-hosts", "dead_hosts_data", NpmDeadBinarySwitch),
     ):
         if include:
-            async_add_new_entities(
+            async_sync_entities(
                 coordinator,
                 entry,
                 async_add_entities,
                 lambda attr=attr: getattr(api, attr),
                 lambda host, cls=entity_class: cls(coordinator, entry, host),
+                domain="switch",
+                prefix=host_unique_id(entry.entry_id, host_type, ""),
             )
 
 

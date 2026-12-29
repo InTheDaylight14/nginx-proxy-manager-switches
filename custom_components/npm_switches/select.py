@@ -9,7 +9,7 @@ from .const import (
     DEFAULT_INCLUDE_ACCESS_LISTS,
     DEFAULT_ACCESS_LIST_NAME,
 )
-from .entity import NpmSwitchesEntity, async_add_new_entities, host_unique_id
+from .entity import NpmSwitchesEntity, async_sync_entities, host_unique_id
 from . import NpmSwitchesUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,12 +28,15 @@ async def async_setup_entry(hass, entry, async_add_entities):
     if not include_access_lists:
         return
 
-    async_add_new_entities(
+    async_sync_entities(
         coordinator,
         entry,
         async_add_entities,
         lambda: api.proxy_hosts_data,
         lambda host: NpmProxyAccessListSelect(coordinator, entry, host),
+        domain="select",
+        prefix=host_unique_id(entry.entry_id, "proxy-hosts", ""),
+        suffix="_access_list",
     )
 
 

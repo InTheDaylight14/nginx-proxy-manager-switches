@@ -4,7 +4,7 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 
 from .const import DOMAIN, CONF_INCLUDE_CERTS, DEFAULT_INCLUDE_CERTS
-from .entity import NpmSwitchesEntity, async_add_new_entities, certificate_label
+from .entity import NpmSwitchesEntity, async_sync_entities, certificate_label
 from . import NpmSwitchesUpdateCoordinator
 
 
@@ -19,12 +19,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
     )
 
     if include_certs:
-        async_add_new_entities(
+        async_sync_entities(
             coordinator,
             entry,
             async_add_entities,
             lambda: api.certificates_data,
             lambda cert: NpmSwitchesCertificateRenewButton(coordinator, entry, cert),
+            domain="button",
+            prefix=f"{entry.entry_id} _renew_cert_ ",
         )
 
 class NpmSwitchesCertificateRenewButton(NpmSwitchesEntity, ButtonEntity):
