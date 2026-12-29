@@ -2,7 +2,7 @@
 from unittest.mock import patch
 
 from homeassistant import data_entry_flow
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.npm_switches.api import NpmSwitchesConnectionError
 from custom_components.npm_switches.const import (
