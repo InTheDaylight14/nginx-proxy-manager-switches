@@ -2,6 +2,7 @@
 import logging
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
     DOMAIN,
@@ -109,10 +110,17 @@ class NpmProxyAccessListSelect(NpmSwitchesEntity, SelectEntity):
             _LOGGER.error("Access list '%s' not found for proxy host %s", option, self.host_id)
             return
 
-        updated_host = await self.coordinator.api.set_proxy_host_access_list(self.host_id, target_id)
+        try:
+            updated_host = await self.coordinator.api.set_proxy_host_access_list(
+                self.host_id, target_id
+            )
+        except HomeAssistantError:
+            await self.coordinator.async_refresh()
+            raise
         if updated_host:
             self.host = updated_host
         self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
 
     @property
     def extra_state_attributes(self):
